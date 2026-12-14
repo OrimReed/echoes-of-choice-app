@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,11 +31,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,18 +58,27 @@ import com.echoesofchoice.app.domain.StoryIntensity
 import com.echoesofchoice.app.ui.AppSettings
 import com.echoesofchoice.app.ui.NumberVisibility
 import com.echoesofchoice.app.ui.UpdateCheckState
+import com.echoesofchoice.app.ui.home.AGE_TIERS
+import com.echoesofchoice.app.ui.home.ONBOARDING_GENRES
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 import com.echoesofchoice.app.ui.theme.ReadingTheme
 
 private val textSizes = listOf(15f to "Small", 16.5f to "Medium", 18.5f to "Large")
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
   settings: AppSettings,
   appVersionLabel: String,
   updateCheckState: UpdateCheckState,
   isDevUser: Boolean = false,
+  maxAllowedIntensity: StoryIntensity = StoryIntensity.MATURE,
+  ageTier: String = "ADULT_18_PLUS",
+  preferredGenres: List<String> = emptyList(),
+  defaultPlayerName: String = "",
+  defaultPronouns: String = "They / Them",
+  onSavePreferences: (String, List<String>, String, String) -> Unit = { _, _, _, _ -> },
   onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
   onReplayGuide: () -> Unit,
   onOpenProfile: () -> Unit,
@@ -78,6 +94,7 @@ fun SettingsScreen(
   var showFeedbackDialog by remember { mutableStateOf(false) }
   var feedbackDraft by remember { mutableStateOf("") }
   var feedbackStatus by remember { mutableStateOf<String?>(null) }
+  var showPrefsSheet by remember { mutableStateOf(false) }
   val context = LocalContext.current
   val notificationPermissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission(),
@@ -244,8 +261,10 @@ fun SettingsScreen(
           title = "Story Intensity",
           value = intensityLabel,
           onClick = {
-            val modes = StoryIntensity.entries
-            val next = modes[(modes.indexOf(settings.intensity) + 1) % modes.size]
+            val modes = StoryIntensity.entries.filter { it.ordinal <= maxAllowedIntensity.ordinal }
+              .ifEmpty { listOf(StoryIntensity.MILD) }
+            val currentIdx = modes.indexOf(settings.intensity).coerceAtLeast(0)
+            val next = modes[(currentIdx + 1) % modes.size]
             onUpdateSettings { it.copy(intensity = next) }
           },
         )
@@ -272,6 +291,13 @@ fun SettingsScreen(
       // 3. Account & Guide
       Column {
         SectionHeading("ACCOUNT")
+        val ageSummary = AGE_TIERS.firstOrNull { it.first == ageTier }?.second ?: "18+"
+        ValueRow(
+          title = "Reading Preferences",
+          value = if (preferredGenres.isEmpty()) ageSummary else "$ageSummary · ${preferredGenres.size} genres",
+          onClick = { showPrefsSheet = true },
+        )
+        HorizontalDivider(color = hairline)
         ValueRow(
           title = "Profile & Inkwell",
           value = "View",
@@ -415,6 +441,189 @@ fun SettingsScreen(
         }
       },
     )
+  }
+
+  if (showPrefsSheet) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var draftTier by remember(ageTier) { mutableStateOf(ageTier) }
+    var draftGenres by remember(preferredGenres) { mutableStateOf(preferredGenres.take(3)) }
+    var draftName by remember(defaultPlayerName) { mutableStateOf(defaultPlayerName) }
+    var draftPronouns by remember(defaultPronouns) { mutableStateOf(defaultPronouns.ifBlank { "They / Them" }) }
+
+    ModalBottomSheet(
+      onDismissRequest = { showPrefsSheet = false },
+      sheetState = sheetState,
+      containerColor = palette.canvas,
+      contentColor = palette.ink,
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 24.dp)
+          .padding(bottom = 28.dp),
+      ) {
+        Text(
+          text = "Reading Preferences",
+          style = EchoesType.titleSerif.copy(fontSize = 20.sp),
+          color = palette.ink,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+          text = "Adjust your age rating, favorite genres, and default hero.",
+          fontSize = 13.sp,
+          color = palette.inkMuted,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SectionHeading("AGE RATING")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          AGE_TIERS.forEach { (id, label, desc) ->
+            val selected = draftTier == id
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) palette.accent.copy(alpha = 0.12f) else palette.card)
+                .border(
+                  width = if (selected) 1.5.dp else 1.dp,
+                  color = if (selected) palette.accent else hairline,
+                  shape = RoundedCornerShape(12.dp),
+                )
+                .clickable { draftTier = id }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+              Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (selected) palette.accent else palette.ink,
+              )
+              Text(
+                text = desc,
+                fontSize = 12.sp,
+                color = palette.inkMuted,
+              )
+            }
+          }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        SectionHeading("PREFERRED GENRES (UP TO 3)")
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          ONBOARDING_GENRES.forEach { genre ->
+            val selected = draftGenres.contains(genre)
+            Box(
+              modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) palette.accent else palette.card)
+                .border(
+                  width = 1.dp,
+                  color = if (selected) palette.accent else hairline,
+                  shape = RoundedCornerShape(16.dp),
+                )
+                .clickable {
+                  draftGenres = if (selected) {
+                    draftGenres - genre
+                  } else if (draftGenres.size < 3) {
+                    draftGenres + genre
+                  } else {
+                    draftGenres.drop(1) + genre
+                  }
+                }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+              Text(
+                text = genre,
+                fontSize = 12.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) palette.onAccent else palette.ink,
+              )
+            }
+          }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        SectionHeading("DEFAULT HERO")
+        BasicTextField(
+          value = draftName,
+          onValueChange = { draftName = it.take(32) },
+          singleLine = true,
+          textStyle = TextStyle(fontSize = 14.5.sp, color = palette.ink),
+          cursorBrush = SolidColor(palette.accent),
+          decorationBox = { inner ->
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.card)
+                .border(1.dp, hairline, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+              if (draftName.isEmpty()) {
+                Text(
+                  text = "Default protagonist name (optional)",
+                  fontSize = 14.sp,
+                  color = palette.inkMuted.copy(alpha = 0.6f),
+                )
+              }
+              inner()
+            }
+          },
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          listOf("He / Him", "She / Her", "They / Them").forEach { option ->
+            val selected = draftPronouns.replace(" ", "") == option.replace(" ", "")
+            Box(
+              modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) palette.accent else palette.card)
+                .border(
+                  width = 1.dp,
+                  color = if (selected) palette.accent else hairline,
+                  shape = RoundedCornerShape(16.dp),
+                )
+                .clickable { draftPronouns = option }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+              Text(
+                text = option,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) palette.onAccent else palette.ink,
+              )
+            }
+          }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+          onClick = {
+            onSavePreferences(draftTier, draftGenres, draftName.trim(), draftPronouns)
+            showPrefsSheet = false
+          },
+          shape = RoundedCornerShape(12.dp),
+          colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent,
+            contentColor = palette.onAccent,
+          ),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        ) {
+          Text(
+            text = "Save Preferences",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
+      }
+    }
   }
 }
 

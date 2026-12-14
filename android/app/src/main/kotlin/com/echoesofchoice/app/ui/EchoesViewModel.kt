@@ -19,6 +19,7 @@ import com.echoesofchoice.app.ai.AuthResult
 import com.echoesofchoice.app.ai.AuthSession
 import com.echoesofchoice.app.ai.DevDashboardData
 import com.echoesofchoice.app.ai.InkwellStatus
+import com.echoesofchoice.app.ai.ReaderPreferencesPayload
 import com.echoesofchoice.app.ai.ServerTurnEvent
 import com.echoesofchoice.app.ai.SnapshotUpdateResult
 import com.echoesofchoice.app.ai.StoryStartResult
@@ -70,7 +71,7 @@ data class ChapterTransitionInfo(
 )
 
 enum class AppScreen {
-  AUTH, INTRO, HOME, READER_PROFILE, FINISHED_SHELF, BOOK_READER, STORY_COVER, IDENTITY_SETUP, SKILL_BUILD,
+  AUTH, INTRO, HOME, FEATURED_CATALOG, READER_PROFILE, FINISHED_SHELF, BOOK_READER, STORY_COVER, IDENTITY_SETUP, SKILL_BUILD,
   CUSTOM_TALE, CUSTOM_PROLOGUE, STORY, PROFILE, SETTINGS, EPILOGUE, DEV_DASHBOARD,
 }
 
@@ -173,6 +174,15 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     private set
 
   var lastPronouns by mutableStateOf(settingsStore.getLastPronouns())
+    private set
+
+  var ageTier by mutableStateOf(settingsStore.getAgeTier())
+    private set
+
+  var preferredGenres by mutableStateOf(settingsStore.getPreferredGenres())
+    private set
+
+  var onboardingCompleted by mutableStateOf(settingsStore.isOnboardingCompleted())
     private set
 
   var customPrologueCta by mutableStateOf("Step Inside")
@@ -316,13 +326,38 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     if (newUid.isNotBlank()) {
       settingsStore.setLastUserId(newUid)
     }
+    ageTier = settingsStore.getAgeTier()
+    preferredGenres = settingsStore.getPreferredGenres()
+    onboardingCompleted = settingsStore.isOnboardingCompleted()
+    lastPlayerName = settingsStore.getLastPlayerName()
+    lastPronouns = settingsStore.getLastPronouns()
     refreshLibrary()
     refreshInkwellStatus()
     flushPendingCrashes()
-    val guideDone = settingsStore.isOrimGuideDone()
-    currentScreen = if (savedRuns.isEmpty() && !guideDone) AppScreen.INTRO else AppScreen.HOME
+    val onboardingDone = onboardingCompleted || settingsStore.isOrimGuideDone()
+    currentScreen = if (savedRuns.isEmpty() && !onboardingDone) AppScreen.INTRO else AppScreen.HOME
     val session = authSession ?: return
     viewModelScope.launch {
+      val remotePrefs = aiClient.fetchReaderPreferences(session.accessToken, ::refreshJwtForClient)
+      if (remotePrefs != null) {
+        val effCompleted = remotePrefs.onboardingCompleted || settingsStore.isOrimGuideDone()
+        settingsStore.saveReaderPreferences(
+          ageTier = remotePrefs.ageTier,
+          preferredGenres = remotePrefs.preferredGenres,
+          defaultPlayerName = remotePrefs.defaultPlayerName,
+          defaultPronouns = remotePrefs.defaultPronouns,
+          onboardingCompleted = effCompleted,
+        )
+        ageTier = remotePrefs.ageTier
+        preferredGenres = remotePrefs.preferredGenres
+        onboardingCompleted = effCompleted
+        if (remotePrefs.defaultPlayerName.isNotBlank()) lastPlayerName = remotePrefs.defaultPlayerName
+        if (remotePrefs.defaultPronouns.isNotBlank()) lastPronouns = remotePrefs.defaultPronouns
+        clampSettingsIntensityForAgeTier(remotePrefs.ageTier)
+        if (effCompleted && currentScreen == AppScreen.INTRO) {
+          currentScreen = AppScreen.HOME
+        }
+      }
       val mergedAny = cloudRepo.mergeFromCloud(session, MAX_ACTIVE_RUNS, ::refreshJwtForClient)
       if (mergedAny) {
         refreshLibrary()
@@ -632,6 +667,11 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     devDashboardError = null
     authError = null
     authInfo = null
+    ageTier = ""
+    preferredGenres = emptyList()
+    onboardingCompleted = false
+    lastPlayerName = ""
+    lastPronouns = ""
     currentScreen = AppScreen.AUTH
   }
 
@@ -906,7 +946,117 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  fun startOrimGuide(playerName: String = "Traveler") {
+  fun maxAllowedIntensity(): StoryIntensity = when (ageTier) {
+    "UNDER_13" -> StoryIntensity.MILD
+    "TEEN_13_17" -> StoryIntensity.STANDARD
+    else -> StoryIntensity.MATURE
+  }
+
+  private fun clampSettingsIntensityForAgeTier(tier: String) {
+    val capped = when {
+      tier == "UNDER_13" && settings.intensity != StoryIntensity.MILD -> StoryIntensity.MILD
+      tier == "TEEN_13_17" && settings.intensity == StoryIntensity.MATURE -> StoryIntensity.STANDARD
+      else -> settings.intensity
+    }
+    if (capped != settings.intensity) {
+      val next = settings.copy(intensity = capped)
+      settings = next
+      settingsStore.saveSettings(next)
+    }
+  }
+
+  fun isBookAllowedForAgeTier(book: FeaturedBookSummary): Boolean = when (ageTier) {
+    "UNDER_13" -> book.ageRating.equals("ALL_AGES", ignoreCase = true)
+    "TEEN_13_17" -> !book.ageRating.equals("MATURE", ignoreCase = true)
+    else -> true
+  }
+
+  fun isBookPreferredMatch(book: FeaturedBookSummary): Boolean {
+    if (preferredGenres.isEmpty()) return false
+    val label = book.genreLabel.lowercase()
+    return preferredGenres.any { g ->
+      val tok = g.trim().lowercase()
+      tok.isNotBlank() && (
+        label.contains(tok) ||
+          (tok == "action" && label.contains("mercenary")) ||
+          (tok == "historical" && (label.contains("medieval") || label.contains("history"))) ||
+          (tok == "slice-of-life" && label.contains("school"))
+        )
+    }
+  }
+
+  fun filteredAndSortedFeaturedBooks(): List<FeaturedBookSummary> {
+    val eligible = featuredBooks.filter(::isBookAllowedForAgeTier)
+    if (preferredGenres.isEmpty()) return eligible
+    val (matched, rest) = eligible.partition(::isBookPreferredMatch)
+    return matched + rest
+  }
+
+  fun saveReaderPreferences(
+    newAgeTier: String,
+    newGenres: List<String>,
+    defaultName: String,
+    defaultPronouns: String,
+    completedOnboarding: Boolean = true,
+  ) {
+    val cleanTier = newAgeTier.trim().uppercase()
+    val cleanGenres = newGenres.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(6)
+    val cleanName = defaultName.trim().take(40)
+    val cleanPronouns = defaultPronouns.trim().take(30)
+
+    settingsStore.saveReaderPreferences(
+      ageTier = cleanTier,
+      preferredGenres = cleanGenres,
+      defaultPlayerName = cleanName,
+      defaultPronouns = cleanPronouns,
+      onboardingCompleted = completedOnboarding,
+    )
+    ageTier = cleanTier
+    preferredGenres = cleanGenres
+    onboardingCompleted = completedOnboarding
+    if (cleanName.isNotBlank()) lastPlayerName = cleanName
+    if (cleanPronouns.isNotBlank()) lastPronouns = cleanPronouns
+    clampSettingsIntensityForAgeTier(cleanTier)
+
+    val jwt = authSession?.accessToken ?: return
+    viewModelScope.launch {
+      aiClient.saveReaderPreferences(
+        userJwt = jwt,
+        prefs = ReaderPreferencesPayload(
+          ageTier = cleanTier,
+          preferredGenres = cleanGenres,
+          defaultPlayerName = cleanName,
+          defaultPronouns = cleanPronouns,
+          onboardingCompleted = completedOnboarding,
+        ),
+        onRefreshToken = ::refreshJwtForClient,
+      )
+    }
+  }
+
+  fun completeOnboarding(
+    newAgeTier: String,
+    newGenres: List<String>,
+    defaultName: String,
+    defaultPronouns: String,
+    launchGuide: Boolean,
+  ) {
+    saveReaderPreferences(
+      newAgeTier = newAgeTier,
+      newGenres = newGenres,
+      defaultName = defaultName,
+      defaultPronouns = defaultPronouns,
+      completedOnboarding = true,
+    )
+    if (launchGuide) {
+      startOrimGuide(defaultName.trim().ifBlank { lastPlayerName.ifBlank { "Traveler" } })
+    } else {
+      settingsStore.markOrimGuideDone()
+      currentScreen = AppScreen.HOME
+    }
+  }
+
+  fun startOrimGuide(playerName: String = lastPlayerName.ifBlank { "Traveler" }) {
     pendingChapterTransition = null
     lastFailedAction = null
     val (snap, opening) = FeaturedBookCatalog.createOrimGuideRun(playerName)

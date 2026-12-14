@@ -166,6 +166,23 @@ fun DevDashboardScreen(
                 color = palette.inkMuted,
               )
             }
+            if (data.genreDemand.isNotEmpty()) {
+              Text(
+                text = "Genre Demand: ${data.genreDemand.joinToString(" · ") { "${it.genre} (${it.count})" }}",
+                fontSize = 12.5.sp,
+                color = palette.inkMuted,
+              )
+            }
+            if (data.ageBreakdown.isNotEmpty()) {
+              val u13 = data.ageBreakdown["UNDER_13"] ?: 0
+              val t13 = data.ageBreakdown["TEEN_13_17"] ?: 0
+              val a18 = data.ageBreakdown["ADULT_18_PLUS"] ?: 0
+              Text(
+                text = "Reader Ages: 18+ ($a18) · 13–17 ($t13) · <13 ($u13)",
+                fontSize = 12.5.sp,
+                color = palette.inkMuted,
+              )
+            }
           }
         }
 

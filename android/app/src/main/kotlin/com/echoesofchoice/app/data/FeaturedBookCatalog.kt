@@ -37,6 +37,7 @@ data class FeaturedBookSummary(
   val skillDescriptions: Map<String, String> = emptyMap(),
   val recommendedSkillPoints: Map<String, Int> = emptyMap(),
   val defaultStoryLength: StoryLength = StoryLength.FULL,
+  val ageRating: String = "TEEN",
 )
 
 object FeaturedBookCatalog {
@@ -114,6 +115,7 @@ object FeaturedBookCatalog {
               "EPIC" -> StoryLength.EPIC
               else -> StoryLength.FULL
             },
+            ageRating = obj.str("age_rating", "TEEN").uppercase().ifBlank { "TEEN" },
           ),
         )
       }

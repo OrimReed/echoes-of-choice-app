@@ -43,6 +43,7 @@ import com.echoesofchoice.app.ui.EchoesViewModel
 import com.echoesofchoice.app.ui.auth.AuthScreen
 import com.echoesofchoice.app.ui.home.CustomPrologueScreen
 import com.echoesofchoice.app.ui.home.CustomTaleScreen
+import com.echoesofchoice.app.ui.home.FeaturedCatalogScreen
 import com.echoesofchoice.app.ui.home.FinishedShelfScreen
 import com.echoesofchoice.app.ui.story.SequelSetupSheet
 import com.echoesofchoice.app.ui.home.FirstLaunchIntroScreen
@@ -113,17 +114,26 @@ class MainActivity : ComponentActivity() {
           )
 
           AppScreen.INTRO -> FirstLaunchIntroScreen(
-            onFinished = { vm.startOrimGuide() },
+            initialAgeTier = vm.ageTier,
+            initialGenres = vm.preferredGenres,
+            initialName = vm.lastPlayerName,
+            initialPronouns = vm.lastPronouns,
+            onComplete = { ageTier, genres, name, pronouns, launchGuide ->
+              vm.completeOnboarding(ageTier, genres, name, pronouns, launchGuide)
+            },
           )
 
           AppScreen.HOME -> HomeScreen(
             savedRuns = vm.savedRuns,
-            featuredBooks = vm.featuredBooks,
+            featuredBooks = vm.filteredAndSortedFeaturedBooks(),
             featuredBooksLoading = vm.featuredBooksLoading,
             onRetryFeaturedBooks = vm::refreshFeaturedBooks,
             onResumeRun = vm::resumeRun,
             onOpenBookReader = vm::openBookReader,
             onOpenFinishedShelf = { vm.navigateTo(AppScreen.FINISHED_SHELF) },
+            onOpenFeaturedCatalog = { vm.navigateTo(AppScreen.FEATURED_CATALOG) },
+            isPreferredMatch = vm::isBookPreferredMatch,
+            defaultPlayerName = vm.lastPlayerName,
             onOpenStoryCover = vm::openStoryCover,
             onOpenCustomTale = { vm.navigateTo(AppScreen.CUSTOM_TALE) },
             onStartWildcard = { name, length ->
@@ -145,6 +155,15 @@ class MainActivity : ComponentActivity() {
               val url = (vm.updateCheckState as? UpdateCheckState.UpdateAvailable)?.releaseUrl
               if (!url.isNullOrBlank()) vm.openReleaseUrl(url)
             },
+          )
+
+          AppScreen.FEATURED_CATALOG -> FeaturedCatalogScreen(
+            books = vm.filteredAndSortedFeaturedBooks(),
+            savedRuns = vm.savedRuns,
+            hasPreferredGenres = vm.preferredGenres.isNotEmpty(),
+            isPreferredMatch = vm::isBookPreferredMatch,
+            onSelectBook = vm::openStoryCover,
+            onBack = { vm.navigateTo(AppScreen.HOME) },
           )
 
           AppScreen.READER_PROFILE -> ReaderProfileScreen(
@@ -364,6 +383,15 @@ class MainActivity : ComponentActivity() {
             appVersionLabel = vm.appVersionLabel,
             updateCheckState = vm.updateCheckState,
             isDevUser = vm.isDevUser,
+            maxAllowedIntensity = vm.maxAllowedIntensity(),
+            ageTier = vm.ageTier,
+            preferredGenres = vm.preferredGenres,
+            defaultPlayerName = vm.lastPlayerName,
+            defaultPronouns = vm.lastPronouns,
+            onSavePreferences = { tier, genres, name, pronouns ->
+              vm.saveReaderPreferences(tier, genres, name, pronouns)
+              Toast.makeText(this@MainActivity, "Reading preferences saved", Toast.LENGTH_SHORT).show()
+            },
             onUpdateSettings = vm::updateSettings,
             onReplayGuide = { vm.startOrimGuide() },
             onOpenProfile = { vm.navigateTo(AppScreen.READER_PROFILE) },

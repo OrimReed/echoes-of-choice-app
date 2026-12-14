@@ -81,6 +81,19 @@ data class DevBookStat(
   val count: Int,
 )
 
+data class DevGenreStat(
+  val genre: String,
+  val count: Int,
+)
+
+data class ReaderPreferencesPayload(
+  val ageTier: String = "",
+  val preferredGenres: List<String> = emptyList(),
+  val defaultPlayerName: String = "",
+  val defaultPronouns: String = "",
+  val onboardingCompleted: Boolean = false,
+)
+
 data class DevAppConfig(
   val latestVersion: String = "7.2.0",
   val apkUrl: String = "",
@@ -100,6 +113,8 @@ data class DevDashboardData(
   val totalKeys: Int = 0,
   val healthyKeys: Int = 0,
   val topBooks: List<DevBookStat> = emptyList(),
+  val genreDemand: List<DevGenreStat> = emptyList(),
+  val ageBreakdown: Map<String, Int> = emptyMap(),
   val keys: List<DevKeyStatus> = emptyList(),
   val crashes: List<DevCrashItem> = emptyList(),
   val feedback: List<DevFeedbackItem> = emptyList(),
@@ -239,6 +254,66 @@ class SupabaseAiClient(
         false,
       )
     }
+  }
+
+  suspend fun fetchReaderPreferences(
+    userJwt: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): ReaderPreferencesPayload? = withContext(Dispatchers.IO) {
+    if (!SupabaseConfig.isConfigured || userJwt.isBlank()) return@withContext null
+    val payload = JSONObject().put("action", "get_preferences")
+    fun buildReq(token: String) = Request.Builder()
+      .url("${SupabaseConfig.SUPABASE_URL}/functions/v1/story-start")
+      .addHeader("Authorization", "Bearer $token")
+      .addHeader("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
+      .apply { if (deviceIdHash.isNotBlank()) addHeader("X-Device-Id", deviceIdHash) }
+      .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+      .build()
+    runCatching {
+      executeWithAuthRefresh(userJwt, onRefreshToken, ::buildReq).use { resp ->
+        if (!resp.isSuccessful) return@withContext null
+        val pref = JSONObject(resp.body?.string().orEmpty()).optJSONObject("preferences") ?: return@withContext null
+        val genresArr = pref.optJSONArray("preferredGenres") ?: JSONArray()
+        ReaderPreferencesPayload(
+          ageTier = pref.optString("ageTier", ""),
+          preferredGenres = buildList {
+            for (i in 0 until genresArr.length()) {
+              val g = genresArr.optString(i).trim()
+              if (g.isNotBlank()) add(g)
+            }
+          },
+          defaultPlayerName = pref.optString("defaultPlayerName", ""),
+          defaultPronouns = pref.optString("defaultPronouns", ""),
+          onboardingCompleted = pref.optBoolean("onboardingCompleted", false),
+        )
+      }
+    }.getOrNull()
+  }
+
+  suspend fun saveReaderPreferences(
+    userJwt: String,
+    prefs: ReaderPreferencesPayload,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Boolean = withContext(Dispatchers.IO) {
+    if (!SupabaseConfig.isConfigured || userJwt.isBlank()) return@withContext false
+    val payload = JSONObject().apply {
+      put("action", "save_preferences")
+      put("ageTier", prefs.ageTier)
+      put("preferredGenres", JSONArray(prefs.preferredGenres))
+      put("defaultPlayerName", prefs.defaultPlayerName)
+      put("defaultPronouns", prefs.defaultPronouns)
+      put("onboardingCompleted", prefs.onboardingCompleted)
+    }
+    fun buildReq(token: String) = Request.Builder()
+      .url("${SupabaseConfig.SUPABASE_URL}/functions/v1/story-start")
+      .addHeader("Authorization", "Bearer $token")
+      .addHeader("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
+      .apply { if (deviceIdHash.isNotBlank()) addHeader("X-Device-Id", deviceIdHash) }
+      .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+      .build()
+    runCatching {
+      executeWithAuthRefresh(userJwt, onRefreshToken, ::buildReq).use { it.isSuccessful }
+    }.getOrDefault(false)
   }
 
   suspend fun fetchFeaturedBooks(): List<FeaturedBookSummary> = withContext(Dispatchers.IO) {
@@ -731,6 +806,8 @@ class SupabaseAiClient(
     }
     val m = obj.optJSONObject("metrics") ?: JSONObject()
     val booksArr = obj.optJSONArray("topBooks") ?: JSONArray()
+    val genreArr = obj.optJSONArray("genreDemand") ?: JSONArray()
+    val ageObj = obj.optJSONObject("ageBreakdown") ?: JSONObject()
     val keysArr = obj.optJSONArray("keys") ?: JSONArray()
     val crashesArr = obj.optJSONArray("crashes") ?: JSONArray()
     val fbArr = obj.optJSONArray("feedback") ?: JSONArray()
@@ -754,6 +831,15 @@ class SupabaseAiClient(
           val o = booksArr.optJSONObject(i) ?: continue
           add(DevBookStat(o.optString("title"), o.optInt("count")))
         }
+      },
+      genreDemand = buildList {
+        for (i in 0 until genreArr.length()) {
+          val o = genreArr.optJSONObject(i) ?: continue
+          add(DevGenreStat(o.optString("genre"), o.optInt("count")))
+        }
+      },
+      ageBreakdown = buildMap {
+        ageObj.keys().forEach { k -> put(k, ageObj.optInt(k, 0)) }
       },
       keys = buildList {
         for (i in 0 until keysArr.length()) {

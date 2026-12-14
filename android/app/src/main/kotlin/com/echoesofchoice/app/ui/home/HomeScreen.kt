@@ -113,6 +113,9 @@ fun HomeScreen(
   onResumeRun: (FullSaveSnapshot) -> Unit,
   onOpenBookReader: (FullSaveSnapshot) -> Unit,
   onOpenFinishedShelf: () -> Unit,
+  onOpenFeaturedCatalog: () -> Unit = {},
+  isPreferredMatch: (FeaturedBookSummary) -> Boolean = { false },
+  defaultPlayerName: String = "",
   onOpenStoryCover: (FeaturedBookSummary) -> Unit,
   onOpenCustomTale: () -> Unit,
   onStartWildcard: (String, StoryLength) -> Unit,
@@ -130,7 +133,7 @@ fun HomeScreen(
   val finishedRuns = savedRuns.filter { it.run.id != "orim_guide" && it.run.lifecycleState == RunLifecycleState.COMPLETED }
 
   var wildcardExpanded by remember { mutableStateOf(false) }
-  var wildcardName by remember { mutableStateOf("") }
+  var wildcardName by remember(defaultPlayerName) { mutableStateOf(defaultPlayerName) }
   var wildcardLength by remember { mutableStateOf(StoryLength.FULL) }
   var showActiveSheet by remember { mutableStateOf(false) }
   var capNotice by remember { mutableStateOf(false) }
@@ -400,14 +403,30 @@ fun HomeScreen(
       // 1. Featured Stories (Tall Cinema Poster Carousel)
       item {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          Text(
-            text = "FEATURED STORIES",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.9.sp,
-            color = palette.inkMuted,
-            modifier = Modifier.padding(horizontal = 24.dp),
-          )
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = "FEATURED STORIES",
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 0.9.sp,
+              color = palette.inkMuted,
+            )
+            if (featuredBooks.isNotEmpty()) {
+              Text(
+                text = "Browse All (${featuredBooks.size}) ›",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.accent,
+                modifier = Modifier.clickable(onClick = onOpenFeaturedCatalog),
+              )
+            }
+          }
 
           if (featuredBooks.isEmpty()) {
             Box(
@@ -473,13 +492,13 @@ fun HomeScreen(
                       overflow = TextOverflow.Ellipsis,
                       modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (isReadingThis) {
+                    if (isReadingThis || isPreferredMatch(story)) {
                       Spacer(Modifier.width(8.dp))
                       Text(
-                        text = "Reading",
+                        text = if (isReadingThis) "Reading" else "For you",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFFBF8F3).copy(alpha = 0.78f),
+                        color = if (isReadingThis) Color(0xFFFBF8F3).copy(alpha = 0.78f) else com.echoesofchoice.app.ui.theme.CoverPillTint,
                       )
                     }
                   }

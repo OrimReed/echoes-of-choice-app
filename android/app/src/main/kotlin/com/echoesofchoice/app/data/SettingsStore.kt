@@ -78,6 +78,35 @@ class SettingsStore(private val context: Context) {
     }
   }
 
+  fun getAgeTier(): String = prefs.getString("age_tier", "") ?: ""
+
+  fun getPreferredGenres(): List<String> {
+    val raw = prefs.getString("preferred_genres", "") ?: ""
+    return raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
+  }
+
+  fun isOnboardingCompleted(): Boolean = prefs.getBoolean("onboarding_completed", false)
+
+  fun saveReaderPreferences(
+    ageTier: String,
+    preferredGenres: List<String>,
+    defaultPlayerName: String,
+    defaultPronouns: String,
+    onboardingCompleted: Boolean,
+  ) {
+    val editor = prefs.edit()
+      .putString("age_tier", ageTier.trim().uppercase())
+      .putString("preferred_genres", preferredGenres.joinToString(",") { it.trim() })
+      .putBoolean("onboarding_completed", onboardingCompleted)
+    if (defaultPlayerName.trim().isNotBlank()) {
+      editor.putString("last_player_name", defaultPlayerName.trim())
+    }
+    if (defaultPronouns.trim().isNotBlank()) {
+      editor.putString("last_pronouns", defaultPronouns.trim())
+    }
+    editor.apply()
+  }
+
   fun getLastUserId(): String = prefs.getString("last_user_id", "") ?: ""
 
   fun setLastUserId(userId: String) {
@@ -90,6 +119,9 @@ class SettingsStore(private val context: Context) {
       .remove("last_pronouns")
       .remove("last_book_title")
       .remove("last_user_id")
+      .remove("age_tier")
+      .remove("preferred_genres")
+      .remove("onboarding_completed")
       .apply()
   }
 }
