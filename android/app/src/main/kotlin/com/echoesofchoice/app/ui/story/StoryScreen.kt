@@ -120,17 +120,30 @@ fun StoryScreen(
   val inputFocusRequester = remember { FocusRequester() }
   val pageAlpha = remember { Animatable(1f) }
   val openingReveal = remember { Animatable(1f) }
+  var lastTurnWasStreamed by remember { mutableStateOf(false) }
   val isActOpening = latestTurn?.sceneNumber == 1 && turns.size <= 1
 
   BackHandler(enabled = showCustomInput) {
     showCustomInput = false
   }
 
-  // Scroll to top and gently fade in whenever a new page lands; Turn 1 / Act openings use a tight 350ms stagger
+  LaunchedEffect(isGenerating, streamingText) {
+    if (isGenerating && streamingText.isNotBlank()) {
+      lastTurnWasStreamed = true
+    }
+  }
+
+  // Scroll to top and gently fade in whenever a new non-streamed page lands
   LaunchedEffect(latestTurn?.id, isGenerating) {
-    scrollState.scrollTo(0)
+    if (isGenerating || !lastTurnWasStreamed) {
+      scrollState.scrollTo(0)
+    }
     if (!isGenerating && latestTurn != null) {
-      if (isActOpening) {
+      if (lastTurnWasStreamed) {
+        openingReveal.snapTo(1f)
+        pageAlpha.snapTo(1f)
+        lastTurnWasStreamed = false
+      } else if (isActOpening) {
         pageAlpha.snapTo(1f)
         openingReveal.snapTo(0f)
         openingReveal.animateTo(
@@ -406,6 +419,18 @@ fun StoryScreen(
               alpha = proseProgress
               translationY = (1f - proseProgress) * 10f
             },
+          )
+        }
+
+        // Echo the player's action seamlessly (matches streaming state so nothing vanishes on completion)
+        val echoedInput = latestTurn.playerInput?.trim().orEmpty()
+        if (echoedInput.isNotBlank() && !echoedInput.startsWith("Begin Chapter", ignoreCase = true)) {
+          Text(
+            text = "“$echoedInput”",
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            fontStyle = FontStyle.Italic,
+            color = palette.inkMuted,
           )
         }
 

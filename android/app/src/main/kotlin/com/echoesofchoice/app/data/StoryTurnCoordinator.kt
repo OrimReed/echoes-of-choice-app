@@ -81,13 +81,18 @@ class StoryTurnCoordinator(
         )
       }
       else -> {
+        val prose = if (trimmedAction.contains("begin", ignoreCase = true)) {
+          "Orim nods toward the tall cedar door behind you. \"Right beyond that door,\" he says. \"Every shelf in the Library holds a different world—and every one of them runs on real-world logic, not wishful thinking. Whatever you do out there stays with you.\"\n\nHe taps the margin of his notebook. \"Pick a path below, or tap '+ Write your own action' and see how the room answers you.\""
+        } else {
+          "Orim flips the cover open to a single page. Halfway down, someone's old line is crossed out—the ink still slightly smudged against the paper.\n\n\"A reminder,\" he says simply. \"Whatever you do out there stays with you—you can't always turn back the hands of the clock. And the world runs on real-world logic, not wishful thinking. Pick a path below, or tap '+ Write your own action' and see how the room answers you.\""
+        }
         TurnRecord(
           id = "orim_t3",
           actNumber = 1,
           sceneNumber = 1,
           beatType = BeatType.DIALOGUE_ACTION,
           playerInput = trimmedAction,
-          proseText = "Orim flips the cover open to a single page. Halfway down, someone's old line is crossed out—the ink still slightly smudged against the paper.\n\n\"A reminder,\" he says simply. \"Whatever you do out there stays with you—you can't always turn back the hands of the clock. And the world runs on real-world logic, not wishful thinking. Pick a path below, or tap '+ Write your own action' and see how the room answers you.\"",
+          proseText = prose,
           choices = listOf(
             "\"Fair enough. Show me what waits beyond this room.\"",
             "\"Ask Orim how he ended up in the study.\"",
