@@ -151,9 +151,9 @@ fun CustomTaleScreen(
           }
 
           HairlineField(
-            label = "What do you have in mind? (${storySpark.length}/500)",
+            label = "What do you have in mind? (${storySpark.length}/600)",
             value = storySpark,
-            onValueChange = { storySpark = it.take(500) },
+            onValueChange = { storySpark = it.take(600) },
             placeholder = "Pitch a character, a 'what if...', a real-life era, or your own twist on a favorite movie or book...",
             singleLine = false,
             minLines = 3,

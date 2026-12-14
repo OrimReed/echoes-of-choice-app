@@ -49,6 +49,8 @@ fun ReaderProfileScreen(
   signedInEmail: String?,
   inkwellStatus: InkwellStatus?,
   stats: ReaderStats,
+  isDevUser: Boolean = false,
+  onOpenDevDashboard: () -> Unit = {},
   onSignIn: () -> Unit,
   onSignOut: () -> Unit,
   onBack: () -> Unit,
@@ -123,6 +125,8 @@ fun ReaderProfileScreen(
         signedInEmail = signedInEmail,
         inkwellStatus = inkwellStatus,
         stats = stats,
+        isDevUser = isDevUser,
+        onOpenDevDashboard = onOpenDevDashboard,
         onSignIn = onSignIn,
         onSignOut = onSignOut,
       )
@@ -137,6 +141,8 @@ private fun OverviewTab(
   signedInEmail: String?,
   inkwellStatus: InkwellStatus?,
   stats: ReaderStats,
+  isDevUser: Boolean,
+  onOpenDevDashboard: () -> Unit,
   onSignIn: () -> Unit,
   onSignOut: () -> Unit,
 ) {
@@ -212,6 +218,30 @@ private fun OverviewTab(
             .clickable { if (signedInEmail != null) onSignOut() else onSignIn() }
             .padding(vertical = 4.dp, horizontal = 4.dp),
         )
+      }
+      if (isDevUser) {
+        HorizontalDivider(color = hairline)
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenDevDashboard)
+            .padding(vertical = 8.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Dev Dashboard",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.ink,
+          )
+          Text(
+            text = "Open ›",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.accent,
+          )
+        }
       }
       HorizontalDivider(color = hairline)
     }

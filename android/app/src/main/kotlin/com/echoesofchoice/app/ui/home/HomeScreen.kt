@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -116,6 +118,7 @@ fun HomeScreen(
   onOpenFeaturedCatalog: () -> Unit = {},
   isPreferredMatch: (FeaturedBookSummary) -> Boolean = { false },
   defaultPlayerName: String = "",
+  profileLabel: String = "",
   onOpenStoryCover: (FeaturedBookSummary) -> Unit,
   onOpenCustomTale: () -> Unit,
   onStartWildcard: (String, StoryLength) -> Unit,
@@ -191,27 +194,91 @@ fun HomeScreen(
         color = palette.ink,
       )
       Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(
-          text = "Profile",
-          fontSize = 14.sp,
-          fontWeight = FontWeight.Medium,
-          color = palette.inkMuted,
+        val initialChar = profileLabel.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString()
+        Box(
           modifier = Modifier
-            .clickable(onClick = onOpenProfile)
-            .padding(vertical = 6.dp, horizontal = 2.dp),
-        )
-        Text(
-          text = "Settings",
-          fontSize = 14.sp,
-          fontWeight = FontWeight.Medium,
-          color = palette.inkMuted,
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(palette.accent.copy(alpha = 0.14f))
+            .clickable(onClick = onOpenProfile),
+          contentAlignment = Alignment.Center,
+        ) {
+          if (initialChar != null) {
+            Text(
+              text = initialChar,
+              style = EchoesType.titleSerif.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+              color = palette.accent,
+            )
+          } else {
+            Canvas(modifier = Modifier.size(16.dp)) {
+              val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.7.dp.toPx())
+              drawCircle(
+                color = palette.accent,
+                radius = size.minDimension * 0.22f,
+                center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.32f),
+                style = stroke,
+              )
+              drawArc(
+                color = palette.accent,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.16f, size.height * 0.58f),
+                size = androidx.compose.ui.geometry.Size(size.width * 0.68f, size.height * 0.56f),
+                style = stroke,
+              )
+            }
+          }
+        }
+        Box(
           modifier = Modifier
-            .clickable(onClick = onOpenSettings)
-            .padding(vertical = 6.dp, horizontal = 2.dp),
-        )
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onOpenSettings),
+          contentAlignment = Alignment.Center,
+        ) {
+          Canvas(modifier = Modifier.size(19.dp)) {
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+              width = 1.7.dp.toPx(),
+              cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            drawCircle(color = palette.inkMuted, radius = size.minDimension * 0.19f, style = stroke)
+            drawCircle(color = palette.inkMuted, radius = size.minDimension * 0.36f, style = stroke)
+            for (i in 0 until 8) {
+              val angle = i * (Math.PI / 4.0)
+              val r1 = size.minDimension * 0.36f
+              val r2 = size.minDimension * 0.48f
+              drawLine(
+                color = palette.inkMuted,
+                start = androidx.compose.ui.geometry.Offset(
+                  cx + (r1 * kotlin.math.cos(angle)).toFloat(),
+                  cy + (r1 * kotlin.math.sin(angle)).toFloat(),
+                ),
+                end = androidx.compose.ui.geometry.Offset(
+                  cx + (r2 * kotlin.math.cos(angle)).toFloat(),
+                  cy + (r2 * kotlin.math.sin(angle)).toFloat(),
+                ),
+                strokeWidth = 1.8.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+              )
+            }
+          }
+          if (!updateAvailableVersion.isNullOrBlank()) {
+            Box(
+              modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 6.dp, end = 6.dp)
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(palette.accent),
+            )
+          }
+        }
       }
     }
 

@@ -72,7 +72,6 @@ fun SettingsScreen(
   settings: AppSettings,
   appVersionLabel: String,
   updateCheckState: UpdateCheckState,
-  isDevUser: Boolean = false,
   maxAllowedIntensity: StoryIntensity = StoryIntensity.MATURE,
   ageTier: String = "ADULT_18_PLUS",
   preferredGenres: List<String> = emptyList(),
@@ -81,8 +80,6 @@ fun SettingsScreen(
   onSavePreferences: (String, List<String>, String, String) -> Unit = { _, _, _, _ -> },
   onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
   onReplayGuide: () -> Unit,
-  onOpenProfile: () -> Unit,
-  onOpenDevDashboard: () -> Unit = {},
   onSendFeedback: (String, (Boolean, String?) -> Unit) -> Unit = { _, cb -> cb(false, null) },
   onCheckForUpdates: () -> Unit,
   onOpenReleaseUrl: (String) -> Unit,
@@ -236,6 +233,13 @@ fun SettingsScreen(
         )
         HorizontalDivider(color = hairline)
         ToggleSettingRow(
+          title = "Live Streaming",
+          subtitle = "Show words as they arrive",
+          checked = settings.streamLive,
+          onCheckedChange = { checked -> onUpdateSettings { it.copy(streamLive = checked) } },
+        )
+        HorizontalDivider(color = hairline)
+        ToggleSettingRow(
           title = "Reading Reminders",
           subtitle = "Gentle ping if you step away for a few days",
           checked = settings.readingRemindersEnabled,
@@ -254,19 +258,14 @@ fun SettingsScreen(
         HorizontalDivider(color = hairline)
       }
 
-      // 2. Storytelling
+      // 2. Preferences & Guide
       Column {
-        SectionHeading("STORYTELLING")
+        SectionHeading("PREFERENCES & GUIDE")
+        val ageSummary = AGE_TIERS.firstOrNull { it.first == ageTier }?.second ?: "18+"
         ValueRow(
-          title = "Story Intensity",
-          value = intensityLabel,
-          onClick = {
-            val modes = StoryIntensity.entries.filter { it.ordinal <= maxAllowedIntensity.ordinal }
-              .ifEmpty { listOf(StoryIntensity.MILD) }
-            val currentIdx = modes.indexOf(settings.intensity).coerceAtLeast(0)
-            val next = modes[(currentIdx + 1) % modes.size]
-            onUpdateSettings { it.copy(intensity = next) }
-          },
+          title = "Reading Preferences",
+          value = if (preferredGenres.isEmpty()) "$ageSummary · $intensityLabel" else "$ageSummary · ${preferredGenres.size} genres",
+          onClick = { showPrefsSheet = true },
         )
         HorizontalDivider(color = hairline)
         ValueRow(
@@ -279,33 +278,8 @@ fun SettingsScreen(
           },
         )
         HorizontalDivider(color = hairline)
-        ToggleSettingRow(
-          title = "Live Streaming",
-          subtitle = "Show words as they arrive",
-          checked = settings.streamLive,
-          onCheckedChange = { checked -> onUpdateSettings { it.copy(streamLive = checked) } },
-        )
-        HorizontalDivider(color = hairline)
-      }
-
-      // 3. Account & Guide
-      Column {
-        SectionHeading("ACCOUNT")
-        val ageSummary = AGE_TIERS.firstOrNull { it.first == ageTier }?.second ?: "18+"
         ValueRow(
-          title = "Reading Preferences",
-          value = if (preferredGenres.isEmpty()) ageSummary else "$ageSummary · ${preferredGenres.size} genres",
-          onClick = { showPrefsSheet = true },
-        )
-        HorizontalDivider(color = hairline)
-        ValueRow(
-          title = "Profile & Inkwell",
-          value = "View",
-          onClick = onOpenProfile,
-        )
-        HorizontalDivider(color = hairline)
-        ValueRow(
-          title = "Orim's Guide",
+          title = "2-Min Guide",
           value = "Replay",
           onClick = onReplayGuide,
         )
@@ -313,28 +287,9 @@ fun SettingsScreen(
 
       HorizontalDivider(color = hairline)
 
+      // 3. App
       Column {
-        SectionHeading("ABOUT")
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 15.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = "Version",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            color = palette.ink,
-          )
-          Text(
-            text = appVersionLabel,
-            fontSize = 14.sp,
-            color = palette.inkMuted,
-          )
-        }
-        HorizontalDivider(color = hairline)
+        SectionHeading("APP")
         val updateLabel = when (updateCheckState) {
           UpdateCheckState.Idle -> "Check"
           UpdateCheckState.Checking -> "Checking..."
@@ -344,7 +299,7 @@ fun SettingsScreen(
         }
         ValueRow(
           title = "Updates",
-          value = updateLabel,
+          value = "$appVersionLabel · $updateLabel",
           onClick = {
             if (updateCheckState is UpdateCheckState.UpdateAvailable) {
               onOpenReleaseUrl(updateCheckState.releaseUrl)
@@ -362,14 +317,6 @@ fun SettingsScreen(
             showFeedbackDialog = true
           },
         )
-        if (isDevUser) {
-          HorizontalDivider(color = hairline)
-          ValueRow(
-            title = "Dev Dashboard",
-            value = "Open ›",
-            onClick = onOpenDevDashboard,
-          )
-        }
       }
 
       Spacer(Modifier.height(12.dp))
@@ -594,6 +541,40 @@ fun SettingsScreen(
               Text(
                 text = option,
                 fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) palette.onAccent else palette.ink,
+              )
+            }
+          }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        SectionHeading("STORY INTENSITY")
+        val allowedIntensities = StoryIntensity.entries.filter { it.ordinal <= maxAllowedIntensity.ordinal }
+          .ifEmpty { listOf(StoryIntensity.MILD) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          allowedIntensities.forEach { mode ->
+            val selected = settings.intensity == mode
+            val label = when (mode) {
+              StoryIntensity.MILD -> "Mild"
+              StoryIntensity.STANDARD -> "Standard"
+              StoryIntensity.MATURE -> "Mature"
+            }
+            Box(
+              modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) palette.accent else palette.card)
+                .border(
+                  width = 1.dp,
+                  color = if (selected) palette.accent else hairline,
+                  shape = RoundedCornerShape(16.dp),
+                )
+                .clickable { onUpdateSettings { it.copy(intensity = mode) } }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+              Text(
+                text = label,
+                fontSize = 12.5.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) palette.onAccent else palette.ink,
               )

@@ -316,6 +316,34 @@ class SupabaseAiClient(
     }.getOrDefault(false)
   }
 
+  suspend fun requestOrimGuideReaction(
+    userJwt: String,
+    actionText: String,
+    playerName: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): String? = withContext(Dispatchers.IO) {
+    if (!SupabaseConfig.isConfigured || userJwt.isBlank()) return@withContext null
+    val payload = JSONObject().apply {
+      put("action", "guide_turn")
+      put("actionText", actionText)
+      put("playerName", playerName)
+    }
+    fun buildReq(token: String) = Request.Builder()
+      .url("${SupabaseConfig.SUPABASE_URL}/functions/v1/story-turn")
+      .addHeader("Authorization", "Bearer $token")
+      .addHeader("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
+      .apply { if (deviceIdHash.isNotBlank()) addHeader("X-Device-Id", deviceIdHash) }
+      .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+      .build()
+    runCatching {
+      executeWithAuthRefresh(userJwt, onRefreshToken, ::buildReq).use { resp ->
+        if (!resp.isSuccessful) return@withContext null
+        val txt = JSONObject(resp.body?.string().orEmpty()).optString("proseText", "").trim()
+        txt.ifBlank { null }
+      }
+    }.getOrNull()
+  }
+
   suspend fun fetchFeaturedBooks(): List<FeaturedBookSummary> = withContext(Dispatchers.IO) {
     if (!SupabaseConfig.isConfigured) return@withContext emptyList()
     val req = Request.Builder()

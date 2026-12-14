@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
             onOpenFeaturedCatalog = { vm.navigateTo(AppScreen.FEATURED_CATALOG) },
             isPreferredMatch = vm::isBookPreferredMatch,
             defaultPlayerName = vm.lastPlayerName,
+            profileLabel = vm.lastPlayerName.ifBlank { vm.authSession?.email ?: "" },
             onOpenStoryCover = vm::openStoryCover,
             onOpenCustomTale = { vm.navigateTo(AppScreen.CUSTOM_TALE) },
             onStartWildcard = { name, length ->
@@ -163,16 +164,18 @@ class MainActivity : ComponentActivity() {
             hasPreferredGenres = vm.preferredGenres.isNotEmpty(),
             isPreferredMatch = vm::isBookPreferredMatch,
             onSelectBook = vm::openStoryCover,
-            onBack = { vm.navigateTo(AppScreen.HOME) },
+            onBack = { vm.navigateBack() },
           )
 
           AppScreen.READER_PROFILE -> ReaderProfileScreen(
             signedInEmail = vm.authSession?.email,
             inkwellStatus = vm.inkwellStatus,
             stats = vm.readerStats,
+            isDevUser = vm.isDevUser,
+            onOpenDevDashboard = vm::openDevDashboard,
             onSignIn = { vm.navigateTo(AppScreen.AUTH) },
             onSignOut = { vm.signOut() },
-            onBack = { vm.navigateTo(AppScreen.HOME) },
+            onBack = { vm.navigateBack() },
           )
 
           AppScreen.FINISHED_SHELF -> {
@@ -184,7 +187,7 @@ class MainActivity : ComponentActivity() {
               onOpenBookReader = vm::openBookReader,
               onExportStory = { snap -> exportTargetSnapshot = snap },
               onDeleteRun = vm::deleteRun,
-              onBack = { vm.navigateTo(AppScreen.HOME) },
+              onBack = { vm.navigateBack() },
             )
           }
 
@@ -212,7 +215,7 @@ class MainActivity : ComponentActivity() {
               StoryCoverScreen(
                 template = template,
                 onContinueToIdentity = { vm.navigateTo(AppScreen.IDENTITY_SETUP) },
-                onBack = { vm.navigateTo(AppScreen.HOME) },
+                onBack = { vm.navigateBack() },
               )
             } else {
               vm.navigateTo(AppScreen.HOME)
@@ -230,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 initialLength = vm.pendingStoryLength,
                 initialLoveInterest = vm.pendingStoryLoveInterest,
                 onContinueToSkills = vm::proceedToSkillBuildFromIdentity,
-                onBack = { vm.navigateTo(AppScreen.STORY_COVER) },
+                onBack = { vm.navigateBack() },
               )
             } else {
               vm.navigateTo(AppScreen.HOME)
@@ -273,7 +276,7 @@ class MainActivity : ComponentActivity() {
           AppScreen.CUSTOM_TALE -> CustomTaleScreen(
             initialName = vm.lastPlayerName,
             initialPronouns = vm.lastPronouns,
-            onBack = { vm.navigateTo(AppScreen.HOME) },
+            onBack = { vm.navigateBack() },
             onStart = { name, pronouns, pitch, genres, length, stakes ->
               vm.startCustomTale(
                 playerName = name,
@@ -371,7 +374,7 @@ class MainActivity : ComponentActivity() {
                 snapshot = snap,
                 numberVisibility = vm.settings.numberVisibility,
                 onUseItem = vm::insertItemIntoInput,
-                onBack = { vm.navigateTo(AppScreen.STORY) },
+                onBack = { vm.navigateBack() },
               )
             } else {
               vm.navigateTo(AppScreen.HOME)
@@ -382,7 +385,6 @@ class MainActivity : ComponentActivity() {
             settings = vm.settings,
             appVersionLabel = vm.appVersionLabel,
             updateCheckState = vm.updateCheckState,
-            isDevUser = vm.isDevUser,
             maxAllowedIntensity = vm.maxAllowedIntensity(),
             ageTier = vm.ageTier,
             preferredGenres = vm.preferredGenres,
@@ -394,8 +396,6 @@ class MainActivity : ComponentActivity() {
             },
             onUpdateSettings = vm::updateSettings,
             onReplayGuide = { vm.startOrimGuide() },
-            onOpenProfile = { vm.navigateTo(AppScreen.READER_PROFILE) },
-            onOpenDevDashboard = vm::openDevDashboard,
             onSendFeedback = { msg, cb ->
               vm.submitFeedback(msg, category = "FEEDBACK") { ok, err ->
                 if (ok) Toast.makeText(this@MainActivity, "Feedback sent — thank you!", Toast.LENGTH_SHORT).show()
@@ -425,7 +425,7 @@ class MainActivity : ComponentActivity() {
             },
             onManageTester = vm::manageDevTester,
             onUpdateAppConfig = vm::updateDevAppConfig,
-            onBack = { vm.navigateTo(AppScreen.SETTINGS) },
+            onBack = { vm.navigateBack() },
           )
         }
 

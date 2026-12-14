@@ -142,9 +142,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   var currentScreen by mutableStateOf(AppScreen.AUTH)
     private set
 
-  private var screenBeforeSettings: AppScreen = AppScreen.HOME
-  private var screenBeforePrologue: AppScreen = AppScreen.HOME
-  private var screenBeforeBookReader: AppScreen = AppScreen.HOME
+  private val backStack = mutableListOf<AppScreen>()
 
   var updateCheckState by mutableStateOf<UpdateCheckState>(UpdateCheckState.Idle)
     private set
@@ -434,7 +432,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
 
   fun openDevDashboard() {
     if (!isDevUser) return
-    currentScreen = AppScreen.DEV_DASHBOARD
+    navigateTo(AppScreen.DEV_DASHBOARD)
     loadDevDashboard()
   }
 
@@ -713,8 +711,12 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       authError = null
       authInfo = null
     }
-    if (screen == AppScreen.SETTINGS && currentScreen != AppScreen.SETTINGS) {
-      screenBeforeSettings = currentScreen
+    if (screen == AppScreen.HOME || screen == AppScreen.AUTH) {
+      backStack.clear()
+    } else if (screen != currentScreen && currentScreen != AppScreen.AUTH && currentScreen != AppScreen.INTRO) {
+      if (backStack.lastOrNull() != currentScreen) {
+        backStack.add(currentScreen)
+      }
     }
     currentScreen = screen
     if (screen == AppScreen.PROFILE || screen == AppScreen.EPILOGUE) {
@@ -723,6 +725,23 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       refreshLibrary()
       refreshInkwellStatus()
     }
+  }
+
+  fun navigateBack(fallback: AppScreen = AppScreen.HOME) {
+    offlineErrorBanner = null
+    while (backStack.isNotEmpty()) {
+      val prev = backStack.removeAt(backStack.lastIndex)
+      if (prev == AppScreen.STORY && activeSnapshot == null) continue
+      if (prev == AppScreen.PROFILE && activeSnapshot == null) continue
+      if (prev == AppScreen.EPILOGUE && activeSnapshot == null) continue
+      if (prev == AppScreen.BOOK_READER && activeSnapshot == null) continue
+      if (prev == AppScreen.STORY_COVER && selectedCoverBook == null) continue
+      if (prev == AppScreen.DEV_DASHBOARD && !isDevUser) continue
+      if (prev == currentScreen) continue
+      currentScreen = prev
+      return
+    }
+    currentScreen = fallback
   }
 
   private fun refreshActiveRunFromCloud() {
@@ -738,19 +757,9 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  fun goBackFromSettings() {
-    offlineErrorBanner = null
-    currentScreen = when (screenBeforeSettings) {
-      AppScreen.STORY -> if (activeSnapshot != null) AppScreen.STORY else AppScreen.HOME
-      AppScreen.AUTH, AppScreen.SETTINGS -> AppScreen.HOME
-      else -> screenBeforeSettings
-    }
-  }
+  fun goBackFromSettings() = navigateBack()
 
-  fun goBackFromPrologue() {
-    offlineErrorBanner = null
-    currentScreen = if (screenBeforePrologue == AppScreen.CUSTOM_TALE) AppScreen.CUSTOM_TALE else AppScreen.HOME
-  }
+  fun goBackFromPrologue() = navigateBack()
 
   fun checkForUpdates() {
     if (updateCheckState is UpdateCheckState.Checking) return
@@ -1066,10 +1075,9 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     customInputDraft = ""
     customPrologueGenre = "Welcome"
     customPrologueCta = "Enter"
-    screenBeforePrologue = AppScreen.HOME
     pendingSkillSourceScreen = AppScreen.HOME
     refreshLibrary()
-    currentScreen = AppScreen.CUSTOM_PROLOGUE
+    navigateTo(AppScreen.CUSTOM_PROLOGUE)
   }
 
   fun startCustomTale(
@@ -1111,7 +1119,6 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     )
     customPrologueGenre = genres.firstOrNull()?.takeIf { it.isNotBlank() } ?: if (isWildcard) "Wildcard" else "Original"
     customPrologueCta = "Step Inside"
-    screenBeforePrologue = currentScreen
 
     val jwt = authSession?.accessToken
     if (jwt.isNullOrBlank() || !isNetworkAvailable()) {
@@ -1123,7 +1130,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       activeSnapshot = placeholderSnap
       activeTurns = emptyList()
       customInputDraft = ""
-      currentScreen = AppScreen.CUSTOM_PROLOGUE
+      navigateTo(AppScreen.CUSTOM_PROLOGUE)
       return
     }
 
@@ -1134,7 +1141,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     isGenerating = true
     pendingActionEcho = null
     streamingText = ""
-    currentScreen = AppScreen.CUSTOM_PROLOGUE
+    navigateTo(AppScreen.CUSTOM_PROLOGUE)
 
     val lengthLabel = when (storyLength) {
       StoryLength.SHORT -> "Short"
@@ -1370,6 +1377,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     if (snap.run.id == "orim_guide") {
+      val wasCustomTurn = isCustomTyped && activeTurns.lastOrNull()?.id == "orim_t3"
       when (val res = coordinator.advanceOrimGuide(snap, activeTurns, trimmed)) {
         is OrimAdvanceResult.CompletedGuide -> {
           settingsStore.markOrimGuideDone()
@@ -1383,17 +1391,32 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
           activeSnapshot = null
           activeTurns = emptyList()
           refreshLibrary()
-          currentScreen = AppScreen.HOME
+          navigateTo(AppScreen.HOME)
         }
         is OrimAdvanceResult.NextTurn -> {
-          cloudRepo.cacheRunLocally(res.updatedSnapshot, res.nextTurn)
-          val fullText = res.nextTurn.proseText
-          if (settings.streamLive && fullText.length > 24) {
-            isGenerating = true
-            pendingActionEcho = trimmed
-            streamingText = ""
-            viewModelScope.launch {
-              delay(150)
+          isGenerating = true
+          pendingActionEcho = trimmed
+          streamingText = ""
+          viewModelScope.launch {
+            val liveProse = if (wasCustomTurn && isNetworkAvailable() && authSession?.accessToken != null) {
+              aiClient.requestOrimGuideReaction(
+                userJwt = authSession!!.accessToken,
+                actionText = trimmed,
+                playerName = snap.character.name,
+                onRefreshToken = ::refreshJwtForClient,
+              )
+            } else {
+              null
+            }
+            val finalTurn = if (!liveProse.isNullOrBlank()) {
+              res.nextTurn.copy(proseText = liveProse)
+            } else {
+              res.nextTurn
+            }
+            cloudRepo.cacheRunLocally(res.updatedSnapshot, finalTurn)
+            val fullText = finalTurn.proseText
+            if (settings.streamLive && fullText.length > 24) {
+              delay(120)
               val words = fullText.split(" ")
               val step = (words.size / 14).coerceAtLeast(2)
               var idx = 0
@@ -1402,23 +1425,14 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
                 streamingText = words.take(idx).joinToString(" ")
                 delay(38)
               }
-              activeSnapshot = res.updatedSnapshot
-              activeTurns = activeTurns + res.nextTurn
-              streamingText = ""
-              pendingActionEcho = null
-              isGenerating = false
+            } else {
+              delay(220)
             }
-          } else {
-            isGenerating = true
-            pendingActionEcho = trimmed
+            activeSnapshot = res.updatedSnapshot
+            activeTurns = activeTurns + finalTurn
             streamingText = ""
-            viewModelScope.launch {
-              delay(260)
-              activeSnapshot = res.updatedSnapshot
-              activeTurns = activeTurns + res.nextTurn
-              pendingActionEcho = null
-              isGenerating = false
-            }
+            pendingActionEcho = null
+            isGenerating = false
           }
         }
       }
@@ -1547,13 +1561,10 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   fun openBookReader(snapshot: FullSaveSnapshot) {
-    if (currentScreen != AppScreen.BOOK_READER) {
-      screenBeforeBookReader = currentScreen
-    }
     activeSnapshot = snapshot
     bookReaderTurns = db.getAllTurnsForRun(snapshot.run.id)
     bookReaderLoading = bookReaderTurns.isEmpty()
-    currentScreen = AppScreen.BOOK_READER
+    navigateTo(AppScreen.BOOK_READER)
     viewModelScope.launch {
       val cached = ensureAllTurnsCachedLocally(snapshot)
       if (activeSnapshot?.run?.id == snapshot.run.id) {
@@ -1571,13 +1582,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  fun goBackFromBookReader() {
-    offlineErrorBanner = null
-    currentScreen = when (screenBeforeBookReader) {
-      AppScreen.BOOK_READER, AppScreen.AUTH -> AppScreen.HOME
-      else -> screenBeforeBookReader
-    }
-  }
+  fun goBackFromBookReader() = navigateBack()
 
   fun shareStoryPdf(
     snapshot: FullSaveSnapshot,
