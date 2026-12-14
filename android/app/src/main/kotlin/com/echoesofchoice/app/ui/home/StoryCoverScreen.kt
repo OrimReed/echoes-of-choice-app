@@ -1,0 +1,167 @@
+package com.echoesofchoice.app.ui.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.echoesofchoice.app.data.FeaturedBookSummary
+import com.echoesofchoice.app.ui.theme.EchoesType
+import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
+
+@Composable
+fun StoryCoverScreen(
+  template: FeaturedBookSummary,
+  onContinueToIdentity: () -> Unit,
+  onBack: () -> Unit,
+) {
+  BackHandler(onBack = onBack)
+
+  val palette = LocalEchoesPalette.current
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(palette.canvas)
+      .statusBarsPadding()
+      .navigationBarsPadding(),
+  ) {
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 24.dp, vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = "Library",
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        color = palette.inkMuted,
+        modifier = Modifier
+          .clickable(onClick = onBack)
+          .padding(vertical = 4.dp),
+      )
+    }
+
+    Column(
+      modifier = Modifier
+        .weight(1f)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 24.dp),
+      verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+      // Book Cover Banner
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(IntrinsicSize.Min)
+          .heightIn(min = 168.dp)
+          .clip(RoundedCornerShape(16.dp))
+          .background(coverGradientForGenre(template.id)),
+      ) {
+        Box(
+          modifier = Modifier
+            .fillMaxHeight()
+            .width(5.dp)
+            .background(Color.White.copy(alpha = 0.14f)),
+        )
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 22.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
+          verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+          Text(
+            text = template.genreLabel.uppercase(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp,
+            color = Color(0xFFF6C89F),
+          )
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              text = template.title,
+              style = EchoesType.titleSerif.copy(fontSize = 23.sp, lineHeight = 28.sp),
+              color = Color(0xFFFBF8F3),
+            )
+            Text(
+              text = template.hook,
+              fontSize = 13.5.sp,
+              lineHeight = 19.sp,
+              fontStyle = FontStyle.Italic,
+              color = Color(0xFFE9DFD3).copy(alpha = 0.88f),
+            )
+          }
+        }
+      }
+
+      Text(
+        text = template.worldOverview,
+        fontSize = 15.5.sp,
+        lineHeight = 24.sp,
+        color = palette.ink,
+      )
+
+      val scaleLine = when (template.defaultStoryLength) {
+        com.echoesofchoice.app.domain.StoryLength.SHORT -> "Short Tale · 3 Chapters"
+        com.echoesofchoice.app.domain.StoryLength.FULL -> "Full Story · 5 Chapters"
+        com.echoesofchoice.app.domain.StoryLength.EPIC -> "Epic Saga · 8 Chapters"
+      }
+      Text(
+        text = scaleLine,
+        fontSize = 12.5.sp,
+        fontWeight = FontWeight.Medium,
+        color = palette.inkMuted,
+      )
+    }
+
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 24.dp, vertical = 16.dp),
+    ) {
+      Button(
+        onClick = onContinueToIdentity,
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(50.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+      ) {
+        Text(
+          text = template.ctaLabel.ifBlank { "Begin" },
+          fontSize = 15.5.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = palette.card,
+        )
+      }
+    }
+  }
+}

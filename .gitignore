@@ -1,0 +1,27 @@
+# Gradle / Android build artifacts
+.gradle/
+.kotlin/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+local.properties
+
+# Keystores & secrets
+*.jks
+*.keystore
+*.p12
+*.pfx
+.env
+.env.*
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Supabase local temp
+supabase/.temp/
+supabase/.branches/

@@ -1,0 +1,78 @@
+package com.echoesofchoice.app.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.echoesofchoice.app.domain.StoryIntensity
+import com.echoesofchoice.app.notifications.ReadingReminderScheduler
+import com.echoesofchoice.app.ui.AppSettings
+import com.echoesofchoice.app.ui.NumberVisibility
+import com.echoesofchoice.app.ui.theme.ReadingTheme
+
+class SettingsStore(private val context: Context) {
+  val prefs: SharedPreferences = context.getSharedPreferences("echoes_prefs", Context.MODE_PRIVATE)
+
+  fun loadSettings(): AppSettings {
+    val theme = runCatching { ReadingTheme.valueOf(prefs.getString("theme", ReadingTheme.MIDNIGHT.name)!!) }
+      .getOrDefault(ReadingTheme.MIDNIGHT)
+    val proseSize = prefs.getFloat("prose_size_sp", 17f)
+    val streamLive = prefs.getBoolean("stream_live", true)
+    val intensity = runCatching { StoryIntensity.valueOf(prefs.getString("intensity", StoryIntensity.STANDARD.name)!!) }
+      .getOrDefault(StoryIntensity.STANDARD)
+    val numVis = runCatching { NumberVisibility.valueOf(prefs.getString("number_visibility", NumberVisibility.STORY_DEFAULT.name)!!) }
+      .getOrDefault(NumberVisibility.STORY_DEFAULT)
+    val haptics = prefs.getBoolean("haptics", true)
+    val reminders = prefs.getBoolean("reading_reminders", false)
+    ReadingReminderScheduler.sync(context, reminders)
+    return AppSettings(theme, proseSize, streamLive, intensity, numVis, haptics, reminders)
+  }
+
+  fun saveSettings(updated: AppSettings) {
+    prefs.edit()
+      .putString("theme", updated.theme.name)
+      .putFloat("prose_size_sp", updated.proseSizeSp)
+      .putBoolean("stream_live", updated.streamLive)
+      .putString("intensity", updated.intensity.name)
+      .putString("number_visibility", updated.numberVisibility.name)
+      .putBoolean("haptics", updated.hapticsEnabled)
+      .putBoolean("reading_reminders", updated.readingRemindersEnabled)
+      .apply()
+    ReadingReminderScheduler.sync(context, updated.readingRemindersEnabled)
+  }
+
+  fun getLastPlayerName(): String = prefs.getString("last_player_name", "") ?: ""
+
+  fun getLastPronouns(): String = prefs.getString("last_pronouns", "") ?: ""
+
+  fun saveIdentity(name: String, pronouns: String? = null) {
+    val trimmed = name.trim()
+    val editor = prefs.edit()
+    if (trimmed.isNotBlank()) {
+      editor.putString("last_player_name", trimmed)
+    }
+    if (!pronouns.isNullOrBlank()) {
+      editor.putString("last_pronouns", pronouns)
+    }
+    editor.apply()
+  }
+
+  fun isOrimGuideDone(): Boolean = prefs.getBoolean("orim_guide_done", false)
+
+  fun markOrimGuideDone() {
+    prefs.edit().putBoolean("orim_guide_done", true).apply()
+  }
+
+  fun getLastUpdateCheckMs(): Long = prefs.getLong("last_update_check_ms", 0L)
+
+  fun setLastUpdateCheckMs(ms: Long) {
+    prefs.edit().putLong("last_update_check_ms", ms).apply()
+  }
+
+  fun getLastBookTitle(): String = prefs.getString("last_book_title", "") ?: ""
+
+  fun setLastBookTitle(title: String) {
+    val trimmed = title.trim()
+    if (trimmed.isNotBlank()) {
+      prefs.edit().putString("last_book_title", trimmed).apply()
+    }
+  }
+}
