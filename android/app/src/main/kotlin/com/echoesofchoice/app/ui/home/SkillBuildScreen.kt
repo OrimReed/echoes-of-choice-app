@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +51,8 @@ fun SkillBuildScreen(
   skillNames: List<String>,
   recommendedPoints: Map<String, Int>,
   skillDescriptions: Map<String, String> = emptyMap(),
+  isSubmitting: Boolean = false,
+  errorMessage: String? = null,
   onBeginStory: (Map<String, Int>) -> Unit,
   onBack: () -> Unit,
 ) {
@@ -309,27 +312,45 @@ fun SkillBuildScreen(
       }
     }
 
-    Box(
+    Column(
       modifier = Modifier
         .fillMaxWidth()
         .padding(horizontal = 24.dp, vertical = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+      if (!errorMessage.isNullOrBlank()) {
+        Text(
+          text = errorMessage,
+          fontSize = 13.5.sp,
+          lineHeight = 19.sp,
+          color = palette.accent,
+        )
+      }
       Button(
         onClick = {
           if (remaining > 0) showUnspentWarning = true else onBeginStory(allocation)
         },
+        enabled = !isSubmitting,
         modifier = Modifier
           .fillMaxWidth()
           .height(50.dp),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
       ) {
-        Text(
-          text = "Step Inside",
-          fontSize = 15.5.sp,
-          fontWeight = FontWeight.SemiBold,
-          color = palette.card,
-        )
+        if (isSubmitting) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            color = palette.card,
+            strokeWidth = 2.dp,
+          )
+        } else {
+          Text(
+            text = "Step Inside",
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.card,
+          )
+        }
       }
     }
   }

@@ -436,23 +436,23 @@ fun HomeScreen(
               val isReadingThis = activeRuns.any { it.run.title.equals(story.title, ignoreCase = true) }
               Box(
                 modifier = Modifier
-                  .width(236.dp)
-                  .height(188.dp)
+                  .width(184.dp)
+                  .height(232.dp)
                   .clip(RoundedCornerShape(16.dp))
                   .background(coverGradientForGenre(story.id))
-                  .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(16.dp))
+                  .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                   .clickable { guardNewStory { onOpenStoryCover(story) } },
               ) {
                 Box(
                   modifier = Modifier
                     .fillMaxHeight()
-                    .width(4.dp)
+                    .width(5.dp)
                     .background(Color.White.copy(alpha = 0.14f)),
                 )
                 Column(
                   modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+                    .padding(start = 18.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
                   verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                   Row(
@@ -460,51 +460,55 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                   ) {
-                    Box(
-                      modifier = Modifier
-                        .weight(1f, fill = false)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                      Text(
-                        text = story.genreLabel.uppercase(),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        lineHeight = 13.sp,
-                        color = com.echoesofchoice.app.ui.theme.CoverPillTint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                      )
-                    }
+                    Text(
+                      text = story.genreLabel.substringBefore("·").trim().uppercase(),
+                      fontSize = 10.sp,
+                      fontWeight = FontWeight.Bold,
+                      letterSpacing = 0.9.sp,
+                      color = com.echoesofchoice.app.ui.theme.CoverPillTint,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                      modifier = Modifier.weight(1f, fill = false),
+                    )
                     if (isReadingThis) {
                       Spacer(Modifier.width(8.dp))
                       Text(
                         text = "Reading",
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFFBF8F3).copy(alpha = 0.82f),
+                        color = Color(0xFFFBF8F3).copy(alpha = 0.78f),
                       )
                     }
                   }
-                  Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                       text = story.title,
-                      style = EchoesType.titleSerif.copy(fontSize = 18.5.sp, lineHeight = 22.sp),
+                      style = EchoesType.titleSerif.copy(fontSize = 18.sp, lineHeight = 22.sp),
                       color = Color(0xFFFBF8F3),
-                      maxLines = 2,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                      text = story.hook,
-                      fontSize = 12.5.sp,
-                      lineHeight = 17.sp,
-                      color = Color(0xFFEFECE6).copy(alpha = 0.84f),
                       maxLines = 3,
                       overflow = TextOverflow.Ellipsis,
                     )
+                    Box(
+                      modifier = Modifier
+                        .width(28.dp)
+                        .height(1.dp)
+                        .background(Color(0xFFFBF8F3).copy(alpha = 0.28f)),
+                    )
+                    Text(
+                      text = story.hook,
+                      fontSize = 12.sp,
+                      lineHeight = 16.5.sp,
+                      color = Color(0xFFEFECE6).copy(alpha = 0.86f),
+                      maxLines = 4,
+                      overflow = TextOverflow.Ellipsis,
+                    )
                   }
+                  Text(
+                    text = "Open cover ›",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFFBF8F3).copy(alpha = 0.76f),
+                  )
                 }
               }
             }
@@ -676,78 +680,30 @@ fun HomeScreen(
         }
       }
 
-      // 3. Finished Books (Tidy Shelf — max 2 previews inline, tap row to read, full shelf view)
+      // 3. Finished Books (Tucked cleanly into Finished Shelf)
       if (finishedRuns.isNotEmpty()) {
-        val previewFinished = finishedRuns.take(2)
         item {
-          Column(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clickable(onClick = onOpenFinishedShelf)
+              .padding(horizontal = 24.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(
-                text = "FINISHED BOOKS",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.9.sp,
-                color = palette.inkMuted,
-              )
-              Text(
-                text = "Finished Shelf (${finishedRuns.size}) ›",
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.accent,
-                modifier = Modifier
-                  .clickable(onClick = onOpenFinishedShelf)
-                  .padding(vertical = 2.dp),
-              )
-            }
-            previewFinished.forEach { finished ->
-              HorizontalDivider(color = hairline)
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .clickable { onOpenBookReader(finished) }
-                  .padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                  val sagaSuffix = if (finished.run.sagaBookNumber > 1) " (Book ${finished.run.sagaBookNumber})" else ""
-                  Text(
-                    text = "${finished.run.title}$sagaSuffix",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.ink,
-                  )
-                  Text(
-                    text = "Played as ${finished.character.name} · Tap to read",
-                    fontSize = 12.5.sp,
-                    color = palette.inkMuted,
-                  )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                  Text(
-                    text = "Export",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.accent,
-                    modifier = Modifier.clickable { onExportStory(finished) },
-                  )
-                  Text(
-                    text = "Delete",
-                    fontSize = 13.sp,
-                    color = palette.inkMuted,
-                    modifier = Modifier.clickable { pendingDeleteRun = finished },
-                  )
-                }
-              }
-            }
-            HorizontalDivider(color = hairline)
+            Text(
+              text = "FINISHED BOOKS",
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 0.9.sp,
+              color = palette.inkMuted,
+            )
+            Text(
+              text = "Finished Shelf (${finishedRuns.size}) ›",
+              fontSize = 13.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = palette.accent,
+            )
           }
         }
       }

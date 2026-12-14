@@ -180,10 +180,16 @@ class StoryTurnCoordinator(
   suspend fun continueSaga(
     userJwt: String,
     runId: String,
+    timeSkip: String = "DAYS_LATER",
+    sequelDirection: String = "",
+    storyLength: String = "FULL",
     onRefreshToken: suspend () -> String?,
   ): StoryStartResult = aiClient.continueSaga(
     userJwt = userJwt,
     runId = runId,
+    timeSkip = timeSkip,
+    sequelDirection = sequelDirection,
+    storyLength = storyLength,
     onRefreshToken = onRefreshToken,
   )
 

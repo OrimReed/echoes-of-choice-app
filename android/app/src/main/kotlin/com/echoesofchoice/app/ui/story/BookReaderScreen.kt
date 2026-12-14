@@ -20,8 +20,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -112,6 +116,9 @@ fun BookReaderScreen(
     }
     itemsList to targets
   }
+  // Paged mode maps 1-to-1 with [TitlePage] + readerItems + [FooterPage]
+  val totalPages = (1 + readerItems.size + 1).coerceAtLeast(2)
+  val pagerState = rememberPagerState(pageCount = { totalPages })
 
   Column(
     modifier = Modifier
@@ -176,6 +183,207 @@ fun BookReaderScreen(
 
     HorizontalDivider(color = hairline)
 
+    if (settings.bookReaderPagedMode && !isLoading && readerItems.isNotEmpty()) {
+      HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.weight(1f),
+      ) { pageIdx ->
+        Column(
+          modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 26.dp, vertical = 28.dp),
+          verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+          when {
+            pageIdx == 0 -> {
+              Spacer(Modifier.height(24.dp))
+              val bookBadge = if (snapshot.run.sagaBookNumber > 1) {
+                "CHRONICLE · BOOK ${snapshot.run.sagaBookNumber}"
+              } else {
+                "CHRONICLE"
+              }
+              Text(
+                text = bookBadge,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = palette.accent,
+              )
+              Text(
+                text = snapshot.run.title,
+                style = EchoesType.titleSerif.copy(fontSize = 28.sp, lineHeight = 34.sp),
+                color = palette.ink,
+              )
+              Text(
+                text = "Lived as ${snapshot.character.name} (${snapshot.character.pronouns})",
+                fontSize = 14.sp,
+                color = palette.inkMuted,
+              )
+              if (snapshot.run.premise.isNotBlank()) {
+                HorizontalDivider(color = hairline)
+                Text(
+                  text = snapshot.run.premise,
+                  style = EchoesType.prose(settings.proseSizeSp),
+                  color = palette.inkMuted,
+                )
+              }
+              Spacer(Modifier.height(16.dp))
+              Text(
+                text = "Swipe left to turn the page →",
+                fontSize = 12.5.sp,
+                fontStyle = FontStyle.Italic,
+                color = palette.inkMuted,
+              )
+            }
+            pageIdx in 1..readerItems.size -> {
+              when (val item = readerItems[pageIdx - 1]) {
+                is BookReaderItem.ChapterHeader -> {
+                  Spacer(Modifier.height(36.dp))
+                  Text(
+                    text = "CHAPTER ${item.chapterNumber}",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = palette.accent,
+                  )
+                  Text(
+                    text = item.title,
+                    style = EchoesType.titleSerif.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                    color = palette.ink,
+                  )
+                  HorizontalDivider(color = hairline)
+                }
+                is BookReaderItem.ProseTurn -> {
+                  val input = item.turn.playerInput?.trim().orEmpty()
+                  if (input.isNotBlank() && !input.startsWith("Begin Chapter ", ignoreCase = true)) {
+                    Text(
+                      text = "▸ $input",
+                      fontSize = 13.sp,
+                      fontStyle = FontStyle.Italic,
+                      color = palette.inkMuted,
+                    )
+                  }
+                  Text(
+                    text = formatInlineItalics(item.turn.proseText),
+                    style = EchoesType.prose(settings.proseSizeSp),
+                    color = palette.ink,
+                  )
+                }
+                is BookReaderItem.EpilogueBlock -> {
+                  Text(
+                    text = "EPILOGUE",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = palette.accent,
+                  )
+                  Text(
+                    text = formatInlineItalics(item.prose),
+                    style = EchoesType.prose(settings.proseSizeSp),
+                    color = palette.ink,
+                  )
+                }
+              }
+            }
+            else -> {
+              Spacer(Modifier.height(16.dp))
+              Text(
+                text = "THE END",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = palette.accent,
+              )
+              Text(
+                text = snapshot.run.endingTitle.ifBlank { snapshot.run.title },
+                style = EchoesType.titleSerif.copy(fontSize = 23.sp, lineHeight = 29.sp),
+                color = palette.ink,
+              )
+              HorizontalDivider(color = hairline)
+              if (snapshot.run.id != "orim_guide") {
+                Button(
+                  onClick = onContinueSaga,
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accent,
+                    contentColor = palette.onAccent,
+                  ),
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                ) {
+                  Text(
+                    text = "Continue Saga · Book ${snapshot.run.sagaBookNumber + 1}",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                  )
+                }
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Text(
+                  text = "Export PDF",
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = palette.accent,
+                  modifier = Modifier
+                    .clickable(onClick = onExportStory)
+                    .padding(vertical = 8.dp),
+                )
+                Text(
+                  text = "Back to Library",
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.Medium,
+                  color = palette.inkMuted,
+                  modifier = Modifier
+                    .clickable(onClick = onBack)
+                    .padding(vertical = 8.dp),
+                )
+              }
+            }
+          }
+        }
+      }
+      HorizontalDivider(color = hairline)
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 24.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "‹ Prev",
+          fontSize = 13.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = if (pagerState.currentPage > 0) palette.accent else palette.inkMuted.copy(alpha = 0.4f),
+          modifier = Modifier
+            .clickable(enabled = pagerState.currentPage > 0) {
+              scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+            }
+            .padding(vertical = 4.dp, horizontal = 6.dp),
+        )
+        Text(
+          text = "Page ${pagerState.currentPage + 1} of $totalPages",
+          fontSize = 12.sp,
+          color = palette.inkMuted,
+        )
+        Text(
+          text = "Next ›",
+          fontSize = 13.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = if (pagerState.currentPage < totalPages - 1) palette.accent else palette.inkMuted.copy(alpha = 0.4f),
+          modifier = Modifier
+            .clickable(enabled = pagerState.currentPage < totalPages - 1) {
+              scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+            }
+            .padding(vertical = 4.dp, horizontal = 6.dp),
+        )
+      }
+    } else {
     LazyColumn(
       state = listState,
       modifier = Modifier.weight(1f),
@@ -407,6 +615,7 @@ fun BookReaderScreen(
         }
       }
     }
+    }
   }
 
   // Chapter Jump Bottom Sheet
@@ -435,7 +644,13 @@ fun BookReaderScreen(
               .fillMaxWidth()
               .clickable {
                 showChaptersSheet = false
-                scope.launch { listState.animateScrollToItem(targetIdx) }
+                scope.launch {
+                  if (settings.bookReaderPagedMode) {
+                    pagerState.animateScrollToPage(targetIdx.coerceIn(0, totalPages - 1))
+                  } else {
+                    listState.animateScrollToItem(targetIdx)
+                  }
+                }
               }
               .padding(vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -532,6 +747,32 @@ fun BookReaderScreen(
                   .clip(RoundedCornerShape(8.dp))
                   .background(if (selected) palette.accent else palette.cardMuted)
                   .clickable { onUpdateSettings { it.copy(proseSizeSp = spVal) } }
+                  .padding(horizontal = 12.dp, vertical = 7.dp),
+              ) {
+                Text(
+                  text = label,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = if (selected) palette.onAccent else palette.ink,
+                )
+              }
+            }
+          }
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text("Reading Mode", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = palette.ink)
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false to "Scroll", true to "Page-Turn").forEach { (paged, label) ->
+              val selected = settings.bookReaderPagedMode == paged
+              Box(
+                modifier = Modifier
+                  .clip(RoundedCornerShape(8.dp))
+                  .background(if (selected) palette.accent else palette.cardMuted)
+                  .clickable { onUpdateSettings { it.copy(bookReaderPagedMode = paged) } }
                   .padding(horizontal = 12.dp, vertical = 7.dp),
               ) {
                 Text(

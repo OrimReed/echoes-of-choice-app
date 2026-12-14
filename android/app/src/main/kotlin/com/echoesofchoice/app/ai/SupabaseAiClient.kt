@@ -2,6 +2,7 @@ package com.echoesofchoice.app.ai
 
 import com.echoesofchoice.app.data.FeaturedBookCatalog
 import com.echoesofchoice.app.data.FeaturedBookSummary
+import com.echoesofchoice.app.data.QueuedCrashReport
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.TurnRecord
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,74 @@ data class InkwellStatus(
   val tier: String = "FREE",
   val badgeLabel: String = "",
   val retryAfterMinutes: Int = 0,
+)
+
+data class DevCrashItem(
+  val id: Long,
+  val userEmail: String,
+  val isFatal: Boolean,
+  val appVersion: String,
+  val androidVersion: String,
+  val deviceModel: String,
+  val screenName: String,
+  val errorTitle: String,
+  val stackTrace: String,
+  val createdAt: String,
+)
+
+data class DevFeedbackItem(
+  val id: Long,
+  val userEmail: String,
+  val category: String,
+  val message: String,
+  val appVersion: String,
+  val bookTitle: String,
+  val chapterNum: Int?,
+  val createdAt: String,
+)
+
+data class DevKeyStatus(
+  val id: Int,
+  val tier: String,
+  val isHealthy: Boolean,
+  val failures: Int,
+  val successes: Int,
+)
+
+data class DevTesterItem(
+  val email: String,
+  val badgeLabel: String,
+)
+
+data class DevBookStat(
+  val title: String,
+  val count: Int,
+)
+
+data class DevAppConfig(
+  val latestVersion: String = "7.2.0",
+  val apkUrl: String = "",
+  val noticeMessage: String = "",
+)
+
+data class DevDashboardData(
+  val activeUsersToday: Int = 0,
+  val activeUsers7d: Int = 0,
+  val totalUsers: Int = 0,
+  val turnsToday: Int = 0,
+  val turns7d: Int = 0,
+  val customToday: Int = 0,
+  val totalStories: Int = 0,
+  val reachedCh2: Int = 0,
+  val completedStories: Int = 0,
+  val totalKeys: Int = 0,
+  val healthyKeys: Int = 0,
+  val topBooks: List<DevBookStat> = emptyList(),
+  val keys: List<DevKeyStatus> = emptyList(),
+  val crashes: List<DevCrashItem> = emptyList(),
+  val feedback: List<DevFeedbackItem> = emptyList(),
+  val testers: List<DevTesterItem> = emptyList(),
+  val appConfig: DevAppConfig = DevAppConfig(),
 )
 
 data class ChapterTransitionPayload(
@@ -336,11 +405,17 @@ class SupabaseAiClient(
   suspend fun continueSaga(
     userJwt: String,
     runId: String,
+    timeSkip: String = "DAYS_LATER",
+    sequelDirection: String = "",
+    storyLength: String = "FULL",
     onRefreshToken: (suspend () -> String?)? = null,
   ): StoryStartResult = withContext(Dispatchers.IO) {
     val payload = JSONObject().apply {
       put("action", "continue_saga")
       put("runId", runId)
+      put("timeSkip", timeSkip)
+      if (sequelDirection.isNotBlank()) put("sequelDirection", sequelDirection)
+      put("storyLength", storyLength)
     }
     postStoryStart(userJwt, payload, onRefreshToken)
   }
@@ -576,5 +651,227 @@ class SupabaseAiClient(
       .delete()
       .build()
     runCatching { executeWithAuthRefresh(userJwt, onRefreshToken, ::buildReq).close() }
+  }
+
+  private suspend fun postAdminAction(
+    userJwt: String,
+    payload: JSONObject,
+    onRefreshToken: (suspend () -> String?)?,
+  ): Pair<Boolean, JSONObject?> = withContext(Dispatchers.IO) {
+    if (!SupabaseConfig.isConfigured || userJwt.isBlank()) return@withContext false to null
+    fun buildReq(token: String) = Request.Builder()
+      .url("${SupabaseConfig.SUPABASE_URL}/functions/v1/admin-dashboard")
+      .addHeader("Authorization", "Bearer $token")
+      .addHeader("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
+      .apply { if (deviceIdHash.isNotBlank()) addHeader("X-Device-Id", deviceIdHash) }
+      .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+      .build()
+    runCatching {
+      executeWithAuthRefresh(userJwt, onRefreshToken, ::buildReq).use { resp ->
+        val raw = resp.body?.string().orEmpty()
+        val obj = runCatching { JSONObject(raw) }.getOrNull()
+        resp.isSuccessful to obj
+      }
+    }.getOrElse { false to null }
+  }
+
+  suspend fun submitCrashReport(
+    userJwt: String,
+    report: QueuedCrashReport,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Boolean {
+    val payload = JSONObject().apply {
+      put("action", "submit_crash")
+      put("isFatal", report.isFatal)
+      put("appVersion", report.appVersion)
+      put("androidVersion", report.androidVersion)
+      put("deviceModel", report.deviceModel)
+      put("screenName", report.screenName)
+      put("errorTitle", report.errorTitle)
+      put("stackTrace", report.stackTrace)
+    }
+    return postAdminAction(userJwt, payload, onRefreshToken).first
+  }
+
+  suspend fun submitFeedback(
+    userJwt: String,
+    category: String,
+    message: String,
+    appVersion: String,
+    runId: String = "",
+    bookTitle: String = "",
+    chapterNum: Int? = null,
+    turnId: String = "",
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Pair<Boolean, String?> {
+    val payload = JSONObject().apply {
+      put("action", "submit_feedback")
+      put("category", category)
+      put("message", message)
+      put("appVersion", appVersion)
+      if (runId.isNotBlank()) put("runId", runId)
+      if (bookTitle.isNotBlank()) put("bookTitle", bookTitle)
+      if (chapterNum != null) put("chapterNum", chapterNum)
+      if (turnId.isNotBlank()) put("turnId", turnId)
+    }
+    val (ok, obj) = postAdminAction(userJwt, payload, onRefreshToken)
+    val err = if (ok) null else obj?.optString("error")?.takeIf { it.isNotBlank() } ?: "Could not send feedback."
+    return ok to err
+  }
+
+  suspend fun fetchDevDashboard(
+    userJwt: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Pair<DevDashboardData?, String?> {
+    val payload = JSONObject().put("action", "dashboard_summary")
+    val (ok, obj) = postAdminAction(userJwt, payload, onRefreshToken)
+    if (!ok || obj == null) {
+      val err = obj?.optString("error")?.takeIf { it.isNotBlank() } ?: "Could not load dashboard."
+      return null to err
+    }
+    val m = obj.optJSONObject("metrics") ?: JSONObject()
+    val booksArr = obj.optJSONArray("topBooks") ?: JSONArray()
+    val keysArr = obj.optJSONArray("keys") ?: JSONArray()
+    val crashesArr = obj.optJSONArray("crashes") ?: JSONArray()
+    val fbArr = obj.optJSONArray("feedback") ?: JSONArray()
+    val testersArr = obj.optJSONArray("testers") ?: JSONArray()
+    val cfg = obj.optJSONObject("appConfig") ?: JSONObject()
+
+    val data = DevDashboardData(
+      activeUsersToday = m.optInt("activeUsersToday", 0),
+      activeUsers7d = m.optInt("activeUsers7d", 0),
+      totalUsers = m.optInt("totalUsers", 0),
+      turnsToday = m.optInt("turnsToday", 0),
+      turns7d = m.optInt("turns7d", 0),
+      customToday = m.optInt("customToday", 0),
+      totalStories = m.optInt("totalStories", 0),
+      reachedCh2 = m.optInt("reachedCh2", 0),
+      completedStories = m.optInt("completedStories", 0),
+      totalKeys = m.optInt("totalKeys", 0),
+      healthyKeys = m.optInt("healthyKeys", 0),
+      topBooks = buildList {
+        for (i in 0 until booksArr.length()) {
+          val o = booksArr.optJSONObject(i) ?: continue
+          add(DevBookStat(o.optString("title"), o.optInt("count")))
+        }
+      },
+      keys = buildList {
+        for (i in 0 until keysArr.length()) {
+          val o = keysArr.optJSONObject(i) ?: continue
+          add(DevKeyStatus(o.optInt("id"), o.optString("tier"), o.optBoolean("isHealthy"), o.optInt("failures"), o.optInt("successes")))
+        }
+      },
+      crashes = buildList {
+        for (i in 0 until crashesArr.length()) {
+          val o = crashesArr.optJSONObject(i) ?: continue
+          add(
+            DevCrashItem(
+              id = o.optLong("id"),
+              userEmail = o.optString("user_email"),
+              isFatal = o.optBoolean("is_fatal", true),
+              appVersion = o.optString("app_version"),
+              androidVersion = o.optString("android_version"),
+              deviceModel = o.optString("device_model"),
+              screenName = o.optString("screen_name"),
+              errorTitle = o.optString("error_title"),
+              stackTrace = o.optString("stack_trace"),
+              createdAt = o.optString("created_at"),
+            ),
+          )
+        }
+      },
+      feedback = buildList {
+        for (i in 0 until fbArr.length()) {
+          val o = fbArr.optJSONObject(i) ?: continue
+          add(
+            DevFeedbackItem(
+              id = o.optLong("id"),
+              userEmail = o.optString("user_email"),
+              category = o.optString("category", "FEEDBACK"),
+              message = o.optString("message"),
+              appVersion = o.optString("app_version"),
+              bookTitle = o.optString("book_title"),
+              chapterNum = if (o.isNull("chapter_num")) null else o.optInt("chapter_num"),
+              createdAt = o.optString("created_at"),
+            ),
+          )
+        }
+      },
+      testers = buildList {
+        for (i in 0 until testersArr.length()) {
+          val o = testersArr.optJSONObject(i) ?: continue
+          add(DevTesterItem(o.optString("email"), o.optString("badge_label")))
+        }
+      },
+      appConfig = DevAppConfig(
+        latestVersion = cfg.optString("latest_version", "7.2.0"),
+        apkUrl = cfg.optString("apk_url", ""),
+        noticeMessage = cfg.optString("notice_message", ""),
+      ),
+    )
+    return data to null
+  }
+
+  suspend fun resolveCrash(
+    userJwt: String,
+    crashId: Long?,
+    resolveAll: Boolean = false,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Boolean {
+    val payload = JSONObject().apply {
+      put("action", "resolve_crash")
+      if (crashId != null) put("id", crashId)
+      if (resolveAll) put("all", true)
+    }
+    return postAdminAction(userJwt, payload, onRefreshToken).first
+  }
+
+  suspend fun resolveFeedback(
+    userJwt: String,
+    feedbackId: Long,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Boolean {
+    val payload = JSONObject().apply {
+      put("action", "resolve_feedback")
+      put("id", feedbackId)
+    }
+    return postAdminAction(userJwt, payload, onRefreshToken).first
+  }
+
+  suspend fun resetKeyCooldowns(
+    userJwt: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Boolean = postAdminAction(userJwt, JSONObject().put("action", "reset_key_cooldowns"), onRefreshToken).first
+
+  suspend fun manageTester(
+    userJwt: String,
+    email: String,
+    role: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Pair<Boolean, String?> {
+    val payload = JSONObject().apply {
+      put("action", "manage_tester")
+      put("email", email)
+      put("role", role)
+    }
+    val (ok, obj) = postAdminAction(userJwt, payload, onRefreshToken)
+    val err = if (ok) null else obj?.optString("error")?.takeIf { it.isNotBlank() } ?: "Could not update tester."
+    return ok to err
+  }
+
+  suspend fun updateAppConfig(
+    userJwt: String,
+    latestVersion: String,
+    apkUrl: String,
+    noticeMessage: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Boolean {
+    val payload = JSONObject().apply {
+      put("action", "update_app_config")
+      put("latestVersion", latestVersion)
+      put("apkUrl", apkUrl)
+      put("noticeMessage", noticeMessage)
+    }
+    return postAdminAction(userJwt, payload, onRefreshToken).first
   }
 }

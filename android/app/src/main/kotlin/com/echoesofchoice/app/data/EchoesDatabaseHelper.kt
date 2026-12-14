@@ -172,6 +172,18 @@ class EchoesDatabaseHelper(context: Context) :
     }
   }
 
+  fun clearAllUserData() {
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+      db.delete("turn_archives", null, null)
+      db.delete("story_runs", null, null)
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
+    }
+  }
+
   companion object {
     private const val DB_NAME = "echoes_of_choice.db"
     private const val DB_VERSION = 1

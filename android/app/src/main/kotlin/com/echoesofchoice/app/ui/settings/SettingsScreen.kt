@@ -27,14 +27,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,9 +62,12 @@ fun SettingsScreen(
   settings: AppSettings,
   appVersionLabel: String,
   updateCheckState: UpdateCheckState,
+  isDevUser: Boolean = false,
   onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
   onReplayGuide: () -> Unit,
   onOpenProfile: () -> Unit,
+  onOpenDevDashboard: () -> Unit = {},
+  onSendFeedback: (String, (Boolean, String?) -> Unit) -> Unit = { _, cb -> cb(false, null) },
   onCheckForUpdates: () -> Unit,
   onOpenReleaseUrl: (String) -> Unit,
   onBack: () -> Unit,
@@ -63,6 +75,9 @@ fun SettingsScreen(
   BackHandler(onBack = onBack)
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.10f)
+  var showFeedbackDialog by remember { mutableStateOf(false) }
+  var feedbackDraft by remember { mutableStateOf("") }
+  var feedbackStatus by remember { mutableStateOf<String?>(null) }
   val context = LocalContext.current
   val notificationPermissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission(),
@@ -312,10 +327,94 @@ fun SettingsScreen(
             }
           },
         )
+        HorizontalDivider(color = hairline)
+        ValueRow(
+          title = "Send Feedback",
+          value = "Write ›",
+          onClick = {
+            feedbackStatus = null
+            showFeedbackDialog = true
+          },
+        )
+        if (isDevUser) {
+          HorizontalDivider(color = hairline)
+          ValueRow(
+            title = "Dev Dashboard",
+            value = "Open ›",
+            onClick = onOpenDevDashboard,
+          )
+        }
       }
 
       Spacer(Modifier.height(12.dp))
     }
+  }
+
+  if (showFeedbackDialog) {
+    AlertDialog(
+      onDismissRequest = { showFeedbackDialog = false },
+      containerColor = palette.card,
+      title = {
+        Text(
+          text = "Send Feedback",
+          style = EchoesType.titleSerif.copy(fontSize = 19.sp),
+          color = palette.ink,
+        )
+      },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(
+            text = "Share a bug, suggestion, or story note with the creator.",
+            fontSize = 13.5.sp,
+            color = palette.inkMuted,
+          )
+          BasicTextField(
+            value = feedbackDraft,
+            onValueChange = { feedbackDraft = it.take(800) },
+            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, color = palette.ink),
+            cursorBrush = SolidColor(palette.accent),
+            decorationBox = { inner ->
+              if (feedbackDraft.isEmpty()) {
+                Text(
+                  text = "Write your note here...",
+                  fontSize = 14.sp,
+                  color = palette.inkMuted.copy(alpha = 0.6f),
+                )
+              }
+              inner()
+            },
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(vertical = 8.dp),
+          )
+          HorizontalDivider(color = hairline)
+          feedbackStatus?.let {
+            Text(text = it, fontSize = 12.5.sp, color = palette.accent)
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            onSendFeedback(feedbackDraft) { ok, err ->
+              if (ok) {
+                feedbackDraft = ""
+                showFeedbackDialog = false
+              } else {
+                feedbackStatus = err ?: "Could not send feedback."
+              }
+            }
+          },
+        ) {
+          Text("Send", color = palette.accent, fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showFeedbackDialog = false }) {
+          Text("Cancel", color = palette.inkMuted)
+        }
+      },
+    )
   }
 }
 

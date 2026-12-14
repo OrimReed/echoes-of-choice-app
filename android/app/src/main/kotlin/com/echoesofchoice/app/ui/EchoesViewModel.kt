@@ -17,6 +17,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.echoesofchoice.app.ai.AuthResult
 import com.echoesofchoice.app.ai.AuthSession
+import com.echoesofchoice.app.ai.DevDashboardData
 import com.echoesofchoice.app.ai.InkwellStatus
 import com.echoesofchoice.app.ai.ServerTurnEvent
 import com.echoesofchoice.app.ai.SnapshotUpdateResult
@@ -24,6 +25,7 @@ import com.echoesofchoice.app.ai.StoryStartResult
 import com.echoesofchoice.app.ai.SupabaseAiClient
 import com.echoesofchoice.app.ai.SupabaseAuthManager
 import com.echoesofchoice.app.data.CloudSyncRepository
+import com.echoesofchoice.app.data.CrashReporter
 import com.echoesofchoice.app.data.EchoesDatabaseHelper
 import com.echoesofchoice.app.data.ExportAndUpdateHelper
 import com.echoesofchoice.app.data.ExportFormat
@@ -49,6 +51,7 @@ import com.echoesofchoice.app.domain.TurnRecord
 import com.echoesofchoice.app.notifications.ReadingReminderScheduler
 import com.echoesofchoice.app.ui.theme.ReadingTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -68,7 +71,7 @@ data class ChapterTransitionInfo(
 
 enum class AppScreen {
   AUTH, INTRO, HOME, READER_PROFILE, FINISHED_SHELF, BOOK_READER, STORY_COVER, IDENTITY_SETUP, SKILL_BUILD,
-  CUSTOM_TALE, CUSTOM_PROLOGUE, STORY, PROFILE, SETTINGS, EPILOGUE,
+  CUSTOM_TALE, CUSTOM_PROLOGUE, STORY, PROFILE, SETTINGS, EPILOGUE, DEV_DASHBOARD,
 }
 
 enum class NumberVisibility(val label: String) {
@@ -85,6 +88,7 @@ data class AppSettings(
   val numberVisibility: NumberVisibility = NumberVisibility.STORY_DEFAULT,
   val hapticsEnabled: Boolean = true,
   val readingRemindersEnabled: Boolean = false,
+  val bookReaderPagedMode: Boolean = false,
 )
 
 class EchoesViewModel(application: Application) : AndroidViewModel(application) {
@@ -239,6 +243,9 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   var isGenerating by mutableStateOf(false)
     private set
 
+  var skillBuildError by mutableStateOf<String?>(null)
+    private set
+
   var pendingActionEcho by mutableStateOf<String?>(null)
     private set
 
@@ -249,6 +256,21 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     private set
 
   var inkwellStatus by mutableStateOf(InkwellStatus())
+    private set
+
+  val isDevUser: Boolean
+    get() = inkwellStatus.badgeLabel.equals("Dev", ignoreCase = true)
+
+  val isBetaOrDevUser: Boolean
+    get() = isDevUser || inkwellStatus.badgeLabel.equals("Beta Tester", ignoreCase = true)
+
+  var devDashboardData by mutableStateOf<DevDashboardData?>(null)
+    private set
+
+  var devDashboardLoading by mutableStateOf(false)
+    private set
+
+  var devDashboardError by mutableStateOf<String?>(null)
     private set
 
   var customInputDraft by mutableStateOf("")
@@ -285,8 +307,18 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   private fun routeAfterLogin() {
+    val newUid = authSession?.userId?.trim().orEmpty()
+    val prevUid = settingsStore.getLastUserId()
+    if (newUid.isNotBlank() && prevUid.isNotBlank() && newUid != prevUid) {
+      db.clearAllUserData()
+      settingsStore.clearUserScopedData()
+    }
+    if (newUid.isNotBlank()) {
+      settingsStore.setLastUserId(newUid)
+    }
     refreshLibrary()
     refreshInkwellStatus()
+    flushPendingCrashes()
     val guideDone = settingsStore.isOrimGuideDone()
     currentScreen = if (savedRuns.isEmpty() && !guideDone) AppScreen.INTRO else AppScreen.HOME
     val session = authSession ?: return
@@ -310,6 +342,140 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   fun dismissOfflineBanner() {
     offlineErrorBanner = null
     lastFailedAction = null
+  }
+
+  fun flushPendingCrashes() {
+    val jwt = authSession?.accessToken ?: return
+    if (!isNetworkAvailable()) return
+    val pending = CrashReporter.peekAll(getApplication())
+    if (pending.isEmpty()) return
+    viewModelScope.launch {
+      var allSent = true
+      for (report in pending) {
+        val ok = aiClient.submitCrashReport(jwt, report, ::refreshJwtForClient)
+        if (!ok) {
+          allSent = false
+          break
+        }
+      }
+      if (allSent) {
+        CrashReporter.clearAll(getApplication())
+      }
+    }
+  }
+
+  fun submitFeedback(
+    message: String,
+    category: String = "FEEDBACK",
+    onResult: (Boolean, String?) -> Unit,
+  ) {
+    val jwt = authSession?.accessToken
+    if (jwt.isNullOrBlank()) {
+      onResult(false, "Sign in to send feedback.")
+      return
+    }
+    if (!isNetworkAvailable()) {
+      onResult(false, "You're offline — reconnect to send.")
+      return
+    }
+    val version = appVersionLabel.removePrefix("v").substringBefore(" ").trim()
+    val snap = activeSnapshot
+    val lastTurn = activeTurns.lastOrNull()
+    viewModelScope.launch {
+      val (ok, err) = aiClient.submitFeedback(
+        userJwt = jwt,
+        category = category,
+        message = message,
+        appVersion = version,
+        runId = if (category == "PAGE_FLAG") snap?.run?.id.orEmpty() else "",
+        bookTitle = if (category == "PAGE_FLAG") snap?.run?.title.orEmpty() else "",
+        chapterNum = if (category == "PAGE_FLAG") snap?.run?.currentAct else null,
+        turnId = if (category == "PAGE_FLAG") lastTurn?.id.orEmpty() else "",
+        onRefreshToken = ::refreshJwtForClient,
+      )
+      onResult(ok, err)
+    }
+  }
+
+  fun openDevDashboard() {
+    if (!isDevUser) return
+    currentScreen = AppScreen.DEV_DASHBOARD
+    loadDevDashboard()
+  }
+
+  fun loadDevDashboard() {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser || devDashboardLoading) return
+    if (!isNetworkAvailable()) {
+      devDashboardError = "You're offline — reconnect to refresh."
+      return
+    }
+    devDashboardLoading = true
+    devDashboardError = null
+    viewModelScope.launch {
+      val (data, err) = aiClient.fetchDevDashboard(jwt, ::refreshJwtForClient)
+      devDashboardLoading = false
+      if (data != null) {
+        devDashboardData = data
+      } else {
+        devDashboardError = err ?: "Could not load dashboard."
+      }
+    }
+  }
+
+  fun resolveDevCrash(crashId: Long?, resolveAll: Boolean = false) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      if (aiClient.resolveCrash(jwt, crashId, resolveAll, ::refreshJwtForClient)) {
+        loadDevDashboard()
+      }
+    }
+  }
+
+  fun resolveDevFeedback(feedbackId: Long) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      if (aiClient.resolveFeedback(jwt, feedbackId, ::refreshJwtForClient)) {
+        loadDevDashboard()
+      }
+    }
+  }
+
+  fun resetDevKeyCooldowns(onDone: (Boolean) -> Unit = {}) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      val ok = aiClient.resetKeyCooldowns(jwt, ::refreshJwtForClient)
+      if (ok) loadDevDashboard()
+      onDone(ok)
+    }
+  }
+
+  fun manageDevTester(email: String, role: String, onResult: (Boolean, String?) -> Unit) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      val (ok, err) = aiClient.manageTester(jwt, email, role, ::refreshJwtForClient)
+      if (ok) loadDevDashboard()
+      onResult(ok, err)
+    }
+  }
+
+  fun updateDevAppConfig(
+    latestVersion: String,
+    apkUrl: String,
+    noticeMessage: String,
+    onDone: (Boolean) -> Unit,
+  ) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      val ok = aiClient.updateAppConfig(jwt, latestVersion, apkUrl, noticeMessage, ::refreshJwtForClient)
+      if (ok) loadDevDashboard()
+      onDone(ok)
+    }
   }
 
   fun googleOAuthUrl(): String = authManager.googleOAuthUrl()
@@ -450,13 +616,20 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
 
   fun signOut() {
     authManager.signOut()
+    db.clearAllUserData()
+    settingsStore.clearUserScopedData()
     authSession = null
     inkwellStatus = InkwellStatus()
     activeSnapshot = null
     activeTurns = emptyList()
+    savedRuns = emptyList()
+    readerStats = ReaderStatsCalculator.compute(emptyList(), emptyMap())
     pendingChapterTransition = null
     pendingActionEcho = null
     lastFailedAction = null
+    skillBuildError = null
+    devDashboardData = null
+    devDashboardError = null
     authError = null
     authInfo = null
     currentScreen = AppScreen.AUTH
@@ -870,6 +1043,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   fun enterCustomPrologueStory() {
     val snap = activeSnapshot ?: return
     if (isGenerating) return
+    skillBuildError = null
     if (snap.run.id == "orim_guide") {
       currentScreen = AppScreen.STORY
     } else {
@@ -880,22 +1054,31 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
 
   fun finalizeCustomStorySkills(skillAllocation: Map<String, Int>) {
     val snap = activeSnapshot ?: return
+    if (isGenerating) return
     val jwt = authSession?.accessToken
     if (jwt.isNullOrBlank()) {
       signOutWithMessage("Sign in to continue your story.")
       return
     }
+    if (!isNetworkAvailable()) {
+      skillBuildError = "You're offline — Reconnect to start your story."
+      return
+    }
+    skillBuildError = null
+    isGenerating = true
     viewModelScope.launch {
       when (val res = coordinator.finalizeCustomSkills(jwt, snap.run.id, skillAllocation, ::refreshJwtForClient)) {
         is SnapshotUpdateResult.Success -> {
+          isGenerating = false
           cloudRepo.cacheRunLocally(res.snapshot)
           activeSnapshot = res.snapshot
           refreshLibrary()
           currentScreen = AppScreen.STORY
         }
         is SnapshotUpdateResult.Error -> {
+          isGenerating = false
           if (res.isAuthExpired) signOutWithMessage(res.message)
-          else offlineErrorBanner = res.message
+          else skillBuildError = res.message
         }
       }
     }
@@ -1054,8 +1237,39 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
         }
         is OrimAdvanceResult.NextTurn -> {
           cloudRepo.cacheRunLocally(res.updatedSnapshot, res.nextTurn)
-          activeSnapshot = res.updatedSnapshot
-          activeTurns = activeTurns + res.nextTurn
+          val fullText = res.nextTurn.proseText
+          if (settings.streamLive && fullText.length > 24) {
+            isGenerating = true
+            pendingActionEcho = trimmed
+            streamingText = ""
+            viewModelScope.launch {
+              delay(150)
+              val words = fullText.split(" ")
+              val step = (words.size / 14).coerceAtLeast(2)
+              var idx = 0
+              while (idx < words.size) {
+                idx = (idx + step).coerceAtMost(words.size)
+                streamingText = words.take(idx).joinToString(" ")
+                delay(38)
+              }
+              activeSnapshot = res.updatedSnapshot
+              activeTurns = activeTurns + res.nextTurn
+              streamingText = ""
+              pendingActionEcho = null
+              isGenerating = false
+            }
+          } else {
+            isGenerating = true
+            pendingActionEcho = trimmed
+            streamingText = ""
+            viewModelScope.launch {
+              delay(260)
+              activeSnapshot = res.updatedSnapshot
+              activeTurns = activeTurns + res.nextTurn
+              pendingActionEcho = null
+              isGenerating = false
+            }
+          }
         }
       }
       return
@@ -1263,7 +1477,13 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  fun continueSaga(snapshot: FullSaveSnapshot, onError: (String) -> Unit = {}) {
+  fun continueSaga(
+    snapshot: FullSaveSnapshot,
+    timeSkip: String = "DAYS_LATER",
+    sequelDirection: String = "",
+    storyLength: StoryLength = snapshot.run.storyLength,
+    onError: (String) -> Unit = {},
+  ) {
     if (isGenerating) return
     if (!canStartNewBook()) {
       onError("Finish or close one of your active books before starting Book ${(snapshot.run.sagaBookNumber + 1)}.")
@@ -1292,7 +1512,16 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     currentScreen = AppScreen.STORY
 
     viewModelScope.launch {
-      when (val res = coordinator.continueSaga(jwt, snapshot.run.id, ::refreshJwtForClient)) {
+      when (
+        val res = coordinator.continueSaga(
+          userJwt = jwt,
+          runId = snapshot.run.id,
+          timeSkip = timeSkip,
+          sequelDirection = sequelDirection,
+          storyLength = storyLength.name,
+          onRefreshToken = ::refreshJwtForClient,
+        )
+      ) {
         is StoryStartResult.Success -> {
           cloudRepo.cacheRunLocally(res.snapshot, res.openingTurn)
           activeSnapshot = res.snapshot

@@ -22,8 +22,9 @@ class SettingsStore(private val context: Context) {
       .getOrDefault(NumberVisibility.STORY_DEFAULT)
     val haptics = prefs.getBoolean("haptics", true)
     val reminders = prefs.getBoolean("reading_reminders", false)
+    val pagedReader = prefs.getBoolean("book_reader_paged", false)
     ReadingReminderScheduler.sync(context, reminders)
-    return AppSettings(theme, proseSize, streamLive, intensity, numVis, haptics, reminders)
+    return AppSettings(theme, proseSize, streamLive, intensity, numVis, haptics, reminders, pagedReader)
   }
 
   fun saveSettings(updated: AppSettings) {
@@ -35,6 +36,7 @@ class SettingsStore(private val context: Context) {
       .putString("number_visibility", updated.numberVisibility.name)
       .putBoolean("haptics", updated.hapticsEnabled)
       .putBoolean("reading_reminders", updated.readingRemindersEnabled)
+      .putBoolean("book_reader_paged", updated.bookReaderPagedMode)
       .apply()
     ReadingReminderScheduler.sync(context, updated.readingRemindersEnabled)
   }
@@ -74,5 +76,20 @@ class SettingsStore(private val context: Context) {
     if (trimmed.isNotBlank()) {
       prefs.edit().putString("last_book_title", trimmed).apply()
     }
+  }
+
+  fun getLastUserId(): String = prefs.getString("last_user_id", "") ?: ""
+
+  fun setLastUserId(userId: String) {
+    prefs.edit().putString("last_user_id", userId).apply()
+  }
+
+  fun clearUserScopedData() {
+    prefs.edit()
+      .remove("last_player_name")
+      .remove("last_pronouns")
+      .remove("last_book_title")
+      .remove("last_user_id")
+      .apply()
   }
 }

@@ -143,12 +143,21 @@ fun CustomTaleScreen(
               color = palette.ink,
             )
             Text(
-              text = "Pick a genre (and optional blend), or leave on Surprise me.",
+              text = "Pitch your idea first, then pick a genre (or leave on Surprise me).",
               fontSize = 14.sp,
               lineHeight = 20.sp,
               color = palette.inkMuted,
             )
           }
+
+          HairlineField(
+            label = "What do you have in mind? (${storySpark.length}/500)",
+            value = storySpark,
+            onValueChange = { storySpark = it.take(500) },
+            placeholder = "Pitch a character, a 'what if...', a real-life era, or your own twist on a favorite movie or book...",
+            singleLine = false,
+            minLines = 3,
+          )
 
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -197,15 +206,6 @@ fun CustomTaleScreen(
               )
             }
           }
-
-          HairlineField(
-            label = "What do you have in mind? (Optional · ${storySpark.length}/300)",
-            value = storySpark,
-            onValueChange = { storySpark = it.take(300) },
-            placeholder = "Pitch a character, a 'what if...', a real-life era, or your own twist on a favorite movie or book...",
-            singleLine = false,
-            minLines = 3,
-          )
         }
 
         1 -> {

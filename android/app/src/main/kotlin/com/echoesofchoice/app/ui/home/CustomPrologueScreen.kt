@@ -229,6 +229,61 @@ fun CustomPrologueScreen(
           color = palette.ink,
         )
 
+        val possibilities = snapshot.run.whatsAhead.filter { it.isNotBlank() }
+        if (possibilities.isNotEmpty()) {
+          HorizontalDivider(color = hairline)
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+              text = "WHAT WILL YOU MAKE OF IT?",
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 1.0.sp,
+              color = palette.accent,
+            )
+            possibilities.forEach { item ->
+              val splitIdx = item.indexOf("— or ").takeIf { it >= 0 }
+                ?: item.indexOf(" — or ").takeIf { it >= 0 }
+                ?: item.indexOf(" or ").takeIf { it >= 0 }
+              Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+              ) {
+                Text(
+                  text = "•",
+                  fontSize = 15.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = palette.accent,
+                )
+                if (splitIdx != null) {
+                  val left = item.substring(0, splitIdx).trimEnd(' ', '—', '-')
+                  val right = item.substring(splitIdx).trimStart(' ', '—', '-')
+                  Text(
+                    text = androidx.compose.ui.text.buildAnnotatedString {
+                      pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold))
+                      append(left)
+                      pop()
+                      append(" — ")
+                      pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = FontStyle.Italic, color = palette.inkMuted))
+                      append(right)
+                      pop()
+                    },
+                    fontSize = 14.5.sp,
+                    lineHeight = 20.5.sp,
+                    color = palette.ink,
+                  )
+                } else {
+                  Text(
+                    text = item,
+                    fontSize = 14.5.sp,
+                    lineHeight = 20.5.sp,
+                    color = palette.ink,
+                  )
+                }
+              }
+            }
+          }
+        }
+
         if (snapshot.run.id != "orim_guide") {
           val scaleLine = when (snapshot.run.storyLength) {
             com.echoesofchoice.app.domain.StoryLength.SHORT -> "Short Tale · 3 Chapters"

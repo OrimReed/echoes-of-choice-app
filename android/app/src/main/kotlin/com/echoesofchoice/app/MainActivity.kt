@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.echoesofchoice.app.data.CrashReporter
 import com.echoesofchoice.app.data.FeaturedBookCatalog
 import com.echoesofchoice.app.ui.UpdateCheckState
 import com.echoesofchoice.app.domain.FullSaveSnapshot
@@ -43,12 +44,14 @@ import com.echoesofchoice.app.ui.auth.AuthScreen
 import com.echoesofchoice.app.ui.home.CustomPrologueScreen
 import com.echoesofchoice.app.ui.home.CustomTaleScreen
 import com.echoesofchoice.app.ui.home.FinishedShelfScreen
+import com.echoesofchoice.app.ui.story.SequelSetupSheet
 import com.echoesofchoice.app.ui.home.FirstLaunchIntroScreen
 import com.echoesofchoice.app.ui.home.HomeScreen
 import com.echoesofchoice.app.ui.home.IdentitySetupScreen
 import com.echoesofchoice.app.ui.home.ReaderProfileScreen
 import com.echoesofchoice.app.ui.home.SkillBuildScreen
 import com.echoesofchoice.app.ui.home.StoryCoverScreen
+import com.echoesofchoice.app.ui.settings.DevDashboardScreen
 import com.echoesofchoice.app.ui.settings.SettingsScreen
 import com.echoesofchoice.app.ui.story.BookReaderScreen
 import com.echoesofchoice.app.ui.story.EpilogueScreen
@@ -62,6 +65,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    CrashReporter.install(applicationContext)
     enableEdgeToEdge()
     setContent {
       val isTrusted = remember { AppIntegrityGuard.isSignatureTrusted(this@MainActivity) }
@@ -81,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
       val vm: EchoesViewModel = viewModel()
       activeVm = vm
+      CrashReporter.updateScreenProvider { vm.currentScreen.name }
 
       LaunchedEffect(intent?.data) {
         intent?.data?.let { vm.handleAuthRedirect(it) }
@@ -88,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
       EchoesTheme(readingTheme = vm.settings.theme) {
         var exportTargetSnapshot by remember { mutableStateOf<FullSaveSnapshot?>(null) }
+        var sequelTargetSnapshot by remember { mutableStateOf<FullSaveSnapshot?>(null) }
 
         when (vm.currentScreen) {
           AppScreen.AUTH -> AuthScreen(
@@ -173,11 +179,7 @@ class MainActivity : ComponentActivity() {
                 settings = vm.settings,
                 onUpdateSettings = vm::updateSettings,
                 onExportStory = { exportTargetSnapshot = snap },
-                onContinueSaga = {
-                  vm.continueSaga(snap) { err ->
-                    Toast.makeText(this@MainActivity, err, Toast.LENGTH_LONG).show()
-                  }
-                },
+                onContinueSaga = { sequelTargetSnapshot = snap },
                 onBack = vm::goBackFromBookReader,
               )
             } else {
@@ -226,6 +228,8 @@ class MainActivity : ComponentActivity() {
                 skillNames = snap.character.skills.filter { it.opposingSkill == null }.map { it.name },
                 recommendedPoints = emptyMap(),
                 skillDescriptions = snap.run.skillDescriptions,
+                isSubmitting = vm.isGenerating,
+                errorMessage = vm.skillBuildError,
                 onBeginStory = vm::finalizeCustomStorySkills,
                 onBack = vm::goBackFromSkillBuild,
               )
@@ -237,6 +241,8 @@ class MainActivity : ComponentActivity() {
                 skillDescriptions = template.skillDescriptions.ifEmpty {
                   FeaturedBookCatalog.defaultSkillDescriptions(template.skills)
                 },
+                isSubmitting = vm.isGenerating,
+                errorMessage = vm.skillBuildError,
                 onBeginStory = vm::finalizeCuratedStory,
                 onBack = vm::goBackFromSkillBuild,
               )
@@ -295,10 +301,17 @@ class MainActivity : ComponentActivity() {
                 offlineBanner = vm.offlineErrorBanner,
                 offlineBannerRetryable = vm.offlineBannerRetryable,
                 inkwellStatus = vm.inkwellStatus,
+                isBetaOrDev = vm.isBetaOrDevUser,
                 settings = vm.settings,
                 chapterTransition = vm.pendingChapterTransition,
                 onContinueChapter = vm::beginNextChapter,
                 onUpdateSettings = vm::updateSettings,
+                onFlagPage = { msg, cb ->
+                  vm.submitFeedback(msg, category = "PAGE_FLAG") { ok, err ->
+                    if (ok) Toast.makeText(this@MainActivity, "Page flagged — thank you!", Toast.LENGTH_SHORT).show()
+                    cb(ok, err)
+                  }
+                },
                 onCustomInputChange = { vm.customInputDraft = it },
                 onSelectChoice = { choice -> vm.submitAction(choice, isCustomTyped = false) },
                 onSubmitCustom = { text -> vm.submitAction(text, isCustomTyped = true) },
@@ -323,11 +336,7 @@ class MainActivity : ComponentActivity() {
                 proseSizeSp = vm.settings.proseSizeSp,
                 onReadBook = { vm.openBookReader(snap) },
                 onExportStory = { exportTargetSnapshot = snap },
-                onContinueSaga = {
-                  vm.continueSaga(snap) { err ->
-                    Toast.makeText(this@MainActivity, err, Toast.LENGTH_LONG).show()
-                  }
-                },
+                onContinueSaga = { sequelTargetSnapshot = snap },
                 onFreshTimeline = { vm.startFreshTimeline(snap) },
                 onBackToLibrary = { vm.navigateTo(AppScreen.HOME) },
               )
@@ -354,12 +363,59 @@ class MainActivity : ComponentActivity() {
             settings = vm.settings,
             appVersionLabel = vm.appVersionLabel,
             updateCheckState = vm.updateCheckState,
+            isDevUser = vm.isDevUser,
             onUpdateSettings = vm::updateSettings,
             onReplayGuide = { vm.startOrimGuide() },
             onOpenProfile = { vm.navigateTo(AppScreen.READER_PROFILE) },
+            onOpenDevDashboard = vm::openDevDashboard,
+            onSendFeedback = { msg, cb ->
+              vm.submitFeedback(msg, category = "FEEDBACK") { ok, err ->
+                if (ok) Toast.makeText(this@MainActivity, "Feedback sent — thank you!", Toast.LENGTH_SHORT).show()
+                cb(ok, err)
+              }
+            },
             onCheckForUpdates = vm::checkForUpdates,
             onOpenReleaseUrl = vm::openReleaseUrl,
             onBack = vm::goBackFromSettings,
+          )
+
+          AppScreen.DEV_DASHBOARD -> DevDashboardScreen(
+            data = vm.devDashboardData,
+            isLoading = vm.devDashboardLoading,
+            errorMessage = vm.devDashboardError,
+            onRefresh = vm::loadDevDashboard,
+            onResolveCrash = vm::resolveDevCrash,
+            onResolveFeedback = vm::resolveDevFeedback,
+            onResetKeyCooldowns = {
+              vm.resetDevKeyCooldowns { ok ->
+                Toast.makeText(
+                  this@MainActivity,
+                  if (ok) "Key cooldowns reset." else "Failed to reset cooldowns.",
+                  Toast.LENGTH_SHORT,
+                ).show()
+              }
+            },
+            onManageTester = vm::manageDevTester,
+            onUpdateAppConfig = vm::updateDevAppConfig,
+            onBack = { vm.navigateTo(AppScreen.SETTINGS) },
+          )
+        }
+
+        sequelTargetSnapshot?.let { target ->
+          SequelSetupSheet(
+            snapshot = target,
+            onDismiss = { sequelTargetSnapshot = null },
+            onConfirm = { timeSkip, direction, length ->
+              sequelTargetSnapshot = null
+              vm.continueSaga(
+                snapshot = target,
+                timeSkip = timeSkip,
+                sequelDirection = direction,
+                storyLength = length,
+              ) { err ->
+                Toast.makeText(this@MainActivity, err, Toast.LENGTH_LONG).show()
+              }
+            },
           )
         }
 

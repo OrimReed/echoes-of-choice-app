@@ -83,10 +83,12 @@ fun StoryScreen(
   offlineBanner: String?,
   offlineBannerRetryable: Boolean = true,
   inkwellStatus: InkwellStatus = InkwellStatus(),
+  isBetaOrDev: Boolean = false,
   settings: AppSettings,
   chapterTransition: ChapterTransitionInfo? = null,
   onContinueChapter: () -> Unit = {},
   onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {},
+  onFlagPage: (String, (Boolean, String?) -> Unit) -> Unit = { _, cb -> cb(false, null) },
   onCustomInputChange: (String) -> Unit,
   onSelectChoice: (String) -> Unit,
   onSubmitCustom: (String) -> Unit,
@@ -112,6 +114,9 @@ fun StoryScreen(
   val allowCustomTyping = !isContinueOnly && !isEnding && !isGenerating && (latestTurn?.allowCustomInput != false)
   var showCustomInput by remember(latestTurn?.id) { mutableStateOf(customInput.isNotBlank()) }
   var showQuickReaderSheet by remember { mutableStateOf(false) }
+  var showFlagDialog by remember { mutableStateOf(false) }
+  var flagDraft by remember { mutableStateOf("") }
+  var flagStatus by remember { mutableStateOf<String?>(null) }
   val inputFocusRequester = remember { FocusRequester() }
   val pageAlpha = remember { Animatable(1f) }
   val openingReveal = remember { Animatable(1f) }
@@ -735,21 +740,109 @@ fun StoryScreen(
           }
         }
         HorizontalDivider(color = hairline)
-        Text(
-          text = "Open All Settings",
-          fontSize = 14.sp,
-          fontWeight = FontWeight.SemiBold,
-          color = palette.accent,
-          modifier = Modifier
-            .clickable {
-              showQuickReaderSheet = false
-              onOpenSettings()
-            }
-            .padding(vertical = 6.dp),
-        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Open All Settings",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.accent,
+            modifier = Modifier
+              .clickable {
+                showQuickReaderSheet = false
+                onOpenSettings()
+              }
+              .padding(vertical = 6.dp),
+          )
+          if (isBetaOrDev) {
+            Text(
+              text = "Flag This Page",
+              fontSize = 13.5.sp,
+              fontWeight = FontWeight.Medium,
+              color = palette.inkMuted,
+              modifier = Modifier
+                .clickable {
+                  showQuickReaderSheet = false
+                  flagStatus = null
+                  showFlagDialog = true
+                }
+                .padding(vertical = 6.dp),
+            )
+          }
+        }
         Spacer(Modifier.height(8.dp))
       }
     }
+  }
+
+  if (showFlagDialog) {
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { showFlagDialog = false },
+      containerColor = palette.card,
+      title = {
+        Text(
+          text = "Flag This Page",
+          style = EchoesType.titleSerif.copy(fontSize = 19.sp),
+          color = palette.ink,
+        )
+      },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(
+            text = "Book, chapter, and turn are attached automatically. Describe what broke:",
+            fontSize = 13.sp,
+            color = palette.inkMuted,
+          )
+          BasicTextField(
+            value = flagDraft,
+            onValueChange = { flagDraft = it.take(400) },
+            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, color = palette.ink),
+            cursorBrush = SolidColor(palette.accent),
+            decorationBox = { inner ->
+              if (flagDraft.isEmpty()) {
+                Text(
+                  text = "e.g., Wrong pronoun, character teleported, odd choice...",
+                  fontSize = 13.5.sp,
+                  color = palette.inkMuted.copy(alpha = 0.6f),
+                )
+              }
+              inner()
+            },
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(vertical = 8.dp),
+          )
+          HorizontalDivider(color = hairline)
+          flagStatus?.let {
+            Text(text = it, fontSize = 12.5.sp, color = palette.accent)
+          }
+        }
+      },
+      confirmButton = {
+        androidx.compose.material3.TextButton(
+          onClick = {
+            onFlagPage(flagDraft) { ok, err ->
+              if (ok) {
+                flagDraft = ""
+                showFlagDialog = false
+              } else {
+                flagStatus = err ?: "Could not send report."
+              }
+            }
+          },
+        ) {
+          Text("Send", color = palette.accent, fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        androidx.compose.material3.TextButton(onClick = { showFlagDialog = false }) {
+          Text("Cancel", color = palette.inkMuted)
+        }
+      },
+    )
   }
 }
 
