@@ -45,10 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -517,11 +520,11 @@ fun HomeScreen(
         }
       }
 
-      // 2. Start Fresh (Clean Stacked Hairline Rows)
+      // 2. Start Fresh (2-Column Book Cover Pair)
       item {
         Column(
           modifier = Modifier.padding(horizontal = 24.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Text(
             text = "START FRESH",
@@ -529,154 +532,266 @@ fun HomeScreen(
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.9.sp,
             color = palette.inkMuted,
-            modifier = Modifier.padding(bottom = 8.dp),
           )
 
-          HorizontalDivider(color = hairline)
-
           Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable { guardNewStory(onOpenCustomTale) }
-              .padding(vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-              Text(
-                text = "Custom Story",
-                style = EchoesType.titleSerif.copy(fontSize = 17.sp),
-                color = palette.ink,
-              )
-              Text(
-                text = "Pick your name, share a spark, let the world form.",
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = palette.inkMuted,
-              )
-            }
-            Spacer(Modifier.width(14.dp))
-            Text(
-              text = "Write",
-              fontSize = 13.5.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = palette.accent,
-            )
-          }
-
-          HorizontalDivider(color = hairline)
-
-          Column(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable { guardNewStory { wildcardExpanded = !wildcardExpanded } }
-              .padding(vertical = 16.dp),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                  text = "Surprise Me",
-                  style = EchoesType.titleSerif.copy(fontSize = 17.sp),
-                  color = palette.ink,
-                )
-                Text(
-                  text = "Pick your name and let fate choose the story.",
-                  fontSize = 13.sp,
-                  lineHeight = 18.sp,
-                  color = palette.inkMuted,
-                )
-              }
-              Spacer(Modifier.width(14.dp))
-              Text(
-                text = if (wildcardExpanded) "Close" else "Spin",
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.accent,
-              )
-            }
-
-            if (wildcardExpanded) {
-              Spacer(Modifier.height(12.dp))
-              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                  Column(modifier = Modifier.weight(1f)) {
-                    BasicTextField(
-                      value = wildcardName,
-                      onValueChange = { wildcardName = it },
-                      singleLine = true,
-                      textStyle = TextStyle(fontSize = 15.sp, color = palette.ink),
-                      cursorBrush = SolidColor(palette.accent),
-                      decorationBox = { inner ->
-                        if (wildcardName.isEmpty()) {
-                          Text(
-                            text = "Your name (or leave blank)",
-                            fontSize = 15.sp,
-                            color = palette.inkMuted.copy(alpha = 0.6f),
-                          )
-                        }
-                        inner()
-                      },
-                      modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    )
-                    HorizontalDivider(color = palette.accent.copy(alpha = 0.5f))
-                  }
+            // Custom Story — Unwritten Parchment Cover
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                .height(216.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.cardMuted)
+                .drawBehind {
+                  drawRoundRect(
+                    color = palette.accent.copy(alpha = 0.45f),
+                    cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()),
+                    style = Stroke(
+                      width = 1.5.dp.toPx(),
+                      pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f),
+                    ),
+                  )
                 }
+                .clickable { guardNewStory(onOpenCustomTale) },
+            ) {
+              Box(
+                modifier = Modifier
+                  .fillMaxHeight()
+                  .width(5.dp)
+                  .background(palette.accent.copy(alpha = 0.22f)),
+              )
+              Column(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+              ) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                      StoryLength.SHORT to "3 Ch.",
-                      StoryLength.FULL to "5 Ch.",
-                      StoryLength.EPIC to "8 Ch.",
-                    ).forEach { (len, label) ->
-                      val sel = wildcardLength == len
-                      Box(
-                        modifier = Modifier
-                          .clip(RoundedCornerShape(8.dp))
-                          .background(if (sel) palette.accent else palette.cardMuted)
-                          .clickable { wildcardLength = len }
-                          .padding(horizontal = 11.dp, vertical = 7.dp),
-                      ) {
-                        Text(
-                          text = label,
-                          fontSize = 12.5.sp,
-                          fontWeight = FontWeight.SemiBold,
-                          color = if (sel) palette.onAccent else palette.ink,
-                        )
-                      }
-                    }
-                  }
                   Text(
-                    text = "Begin",
-                    fontSize = 14.sp,
+                    text = "CUSTOM",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.9.sp,
+                    color = palette.accent,
+                  )
+                  Text(
+                    text = "✎",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = palette.accent,
-                    modifier = Modifier
-                      .clickable {
-                        onStartWildcard(wildcardName.trim().ifBlank { "Rowan" }, wildcardLength)
-                        wildcardExpanded = false
-                      }
-                      .padding(vertical = 8.dp, horizontal = 6.dp),
                   )
                 }
+
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                  Text(
+                    text = "Custom Story",
+                    style = EchoesType.titleSerif.copy(fontSize = 17.sp, lineHeight = 21.sp),
+                    color = palette.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Box(
+                    modifier = Modifier
+                      .width(24.dp)
+                      .height(1.dp)
+                      .background(palette.ink.copy(alpha = 0.20f)),
+                  )
+                  Text(
+                    text = "Pitch your own world, cast, and twist.",
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.5.sp,
+                    color = palette.inkMuted,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+
+                Text(
+                  text = "Write cover ›",
+                  fontSize = 11.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = palette.accent,
+                )
+              }
+            }
+
+            // Surprise Me — Dark Mystery Edition Cover
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                .height(216.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                  Brush.linearGradient(
+                    listOf(Color(0xFF2C2638), Color(0xFF191622)),
+                  ),
+                )
+                .border(
+                  width = if (wildcardExpanded) 1.5.dp else 1.dp,
+                  color = if (wildcardExpanded) palette.accent else Color.White.copy(alpha = 0.12f),
+                  shape = RoundedCornerShape(16.dp),
+                )
+                .clickable { guardNewStory { wildcardExpanded = !wildcardExpanded } },
+            ) {
+              Box(
+                modifier = Modifier
+                  .fillMaxHeight()
+                  .width(5.dp)
+                  .background(Color.White.copy(alpha = 0.16f)),
+              )
+              Column(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Text(
+                    text = "WILDCARD",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.9.sp,
+                    color = com.echoesofchoice.app.ui.theme.CoverPillTint,
+                  )
+                  Text(
+                    text = "?",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = com.echoesofchoice.app.ui.theme.CoverPillTint,
+                  )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                  Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text(
+                      text = "?",
+                      style = EchoesType.titleSerif.copy(fontSize = 28.sp, lineHeight = 30.sp),
+                      color = com.echoesofchoice.app.ui.theme.CoverPillTint,
+                    )
+                  }
+                  Text(
+                    text = "Surprise Me",
+                    style = EchoesType.titleSerif.copy(fontSize = 17.sp, lineHeight = 21.sp),
+                    color = Color(0xFFFBF8F3),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Box(
+                    modifier = Modifier
+                      .width(24.dp)
+                      .height(1.dp)
+                      .background(Color(0xFFFBF8F3).copy(alpha = 0.28f)),
+                  )
+                  Text(
+                    text = "One name. Random era & stakes.",
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.5.sp,
+                    color = Color(0xFFEFECE6).copy(alpha = 0.84f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+
+                Text(
+                  text = if (wildcardExpanded) "Close" else "Spin fate ›",
+                  fontSize = 11.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = com.echoesofchoice.app.ui.theme.CoverPillTint,
+                )
               }
             }
           }
 
-          HorizontalDivider(color = hairline)
+          if (wildcardExpanded) {
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.card)
+                .border(1.dp, hairline, RoundedCornerShape(14.dp))
+                .padding(16.dp),
+              verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Column(modifier = Modifier.fillMaxWidth()) {
+                BasicTextField(
+                  value = wildcardName,
+                  onValueChange = { wildcardName = it },
+                  singleLine = true,
+                  textStyle = TextStyle(fontSize = 15.sp, color = palette.ink),
+                  cursorBrush = SolidColor(palette.accent),
+                  decorationBox = { inner ->
+                    if (wildcardName.isEmpty()) {
+                      Text(
+                        text = "Your name (or leave blank)",
+                        fontSize = 15.sp,
+                        color = palette.inkMuted.copy(alpha = 0.6f),
+                      )
+                    }
+                    inner()
+                  },
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                )
+                HorizontalDivider(color = palette.accent.copy(alpha = 0.5f))
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  listOf(
+                    StoryLength.SHORT to "3 Ch.",
+                    StoryLength.FULL to "5 Ch.",
+                    StoryLength.EPIC to "8 Ch.",
+                  ).forEach { (len, label) ->
+                    val sel = wildcardLength == len
+                    Box(
+                      modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) palette.accent else palette.cardMuted)
+                        .clickable { wildcardLength = len }
+                        .padding(horizontal = 11.dp, vertical = 7.dp),
+                    ) {
+                      Text(
+                        text = label,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (sel) palette.onAccent else palette.ink,
+                      )
+                    }
+                  }
+                }
+                Text(
+                  text = "Begin",
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = palette.accent,
+                  modifier = Modifier
+                    .clickable {
+                      onStartWildcard(wildcardName.trim().ifBlank { "Rowan" }, wildcardLength)
+                      wildcardExpanded = false
+                    }
+                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                )
+              }
+            }
+          }
         }
       }
 
