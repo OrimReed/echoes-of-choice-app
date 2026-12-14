@@ -81,8 +81,21 @@ object ExportAndUpdateHelper {
       val tag = json.optString("tag_name", "").trim()
       val cleanLatest = tag.removePrefix("v").trim()
       val cleanCurrent = currentVersion.removePrefix("v").trim()
-      val releaseUrl = json.optString("html_url", "")
-        .ifBlank { "https://github.com/OrimReed/echoes-of-choice-app/releases" }
+      val assets = json.optJSONArray("assets")
+      var apkDownloadUrl = ""
+      if (assets != null) {
+        for (i in 0 until assets.length()) {
+          val asset = assets.optJSONObject(i) ?: continue
+          val name = asset.optString("name", "")
+          val dl = asset.optString("browser_download_url", "").trim()
+          if (name.endsWith(".apk", ignoreCase = true) && dl.isNotBlank()) {
+            apkDownloadUrl = dl
+            break
+          }
+        }
+      }
+      val releaseUrl = apkDownloadUrl
+        .ifBlank { "https://github.com/OrimReed/echoes-of-choice-app/releases/latest/download/Echoes-of-Choice.apk" }
       ReleaseCheckResult(
         latestVersion = cleanLatest,
         releaseUrl = releaseUrl,

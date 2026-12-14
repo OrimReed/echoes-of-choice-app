@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
             startActivity(
               Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://github.com/OrimReed/echoes-of-choice-app/releases"),
+                Uri.parse("https://github.com/OrimReed/echoes-of-choice-app/releases/latest/download/Echoes-of-Choice.apk"),
               ),
             )
           },
