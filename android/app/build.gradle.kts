@@ -14,8 +14,8 @@ android {
     applicationId = "com.echoesofchoice.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 34
-    versionName = "7.4.2"
+    versionCode = 35
+    versionName = "7.4.3"
   }
 
   val keystorePropsFile = System.getenv("ECHOES_KEYSTORE_PROPS")?.let(::file)

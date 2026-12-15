@@ -399,16 +399,6 @@ fun SettingsScreen(
     var draftIntensity by remember(settings.intensity) { mutableStateOf(settings.intensity) }
     var draftGenres by remember(preferredGenres) { mutableStateOf(preferredGenres.take(3)) }
     var showGenresPicker by remember { mutableStateOf(false) }
-    var draftName by remember(defaultPlayerName) { mutableStateOf(defaultPlayerName) }
-    var draftPronouns by remember(defaultPronouns) {
-      mutableStateOf(
-        when (defaultPronouns.replace(" ", "")) {
-          "He/Him" -> "He / Him"
-          "She/Her" -> "She / Her"
-          else -> "They / Them"
-        },
-      )
-    }
 
     val tierMaxIntensity = when (draftTier) {
       "UNDER_13" -> StoryIntensity.MILD
@@ -440,7 +430,7 @@ fun SettingsScreen(
         val ageOptions = AGE_TIERS.map { (id, label, desc) -> DropdownChoice(id, label, desc) }
         val selectedAge = ageOptions.firstOrNull { it.value == draftTier } ?: ageOptions.last()
         EchoesDropdownField(
-          label = "Age Rating",
+          label = "Content Filter",
           selectedLabel = selectedAge.label,
           helperText = selectedAge.subtitle,
           options = ageOptions,
@@ -479,16 +469,47 @@ fun SettingsScreen(
 
         Column {
           HorizontalDivider(color = hairline)
-          ValueRow(
-            title = "Preferred Genres",
-            value = if (draftGenres.isEmpty()) "Any ›" else "${draftGenres.joinToString(", ")} (${draftGenres.size}/3)",
-            onClick = { showGenresPicker = !showGenresPicker },
-          )
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clickable { showGenresPicker = !showGenresPicker }
+              .padding(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Preferred Genres",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.ink,
+              )
+              Text(
+                text = if (showGenresPicker) "Done" else "${draftGenres.size}/3 ›",
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.accent,
+              )
+            }
+            Text(
+              text = if (draftGenres.isEmpty()) {
+                "Any · Tap to pick up to 3"
+              } else {
+                draftGenres.joinToString(" · ")
+              },
+              fontSize = 13.sp,
+              lineHeight = 18.sp,
+              color = palette.inkMuted,
+            )
+          }
           if (showGenresPicker) {
             FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-              modifier = Modifier.padding(bottom = 12.dp),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+              modifier = Modifier.padding(bottom = 14.dp),
             ) {
               ONBOARDING_GENRES.forEach { genre ->
                 val selected = draftGenres.contains(genre)
@@ -510,11 +531,11 @@ fun SettingsScreen(
                         draftGenres.drop(1) + genre
                       }
                     }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                   Text(
                     text = genre,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) palette.onAccent else palette.ink,
                   )
@@ -525,50 +546,10 @@ fun SettingsScreen(
           HorizontalDivider(color = hairline)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(
-            text = "Default Hero",
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.inkMuted,
-          )
-          BasicTextField(
-            value = draftName,
-            onValueChange = { draftName = it.take(32) },
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 14.5.sp, color = palette.ink),
-            cursorBrush = SolidColor(palette.accent),
-            decorationBox = { inner ->
-              Box(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(palette.card)
-                  .border(1.dp, hairline, RoundedCornerShape(10.dp))
-                  .padding(horizontal = 14.dp, vertical = 11.dp),
-              ) {
-                if (draftName.isEmpty()) {
-                  Text(
-                    text = "Default protagonist name (optional)",
-                    fontSize = 14.sp,
-                    color = palette.inkMuted.copy(alpha = 0.6f),
-                  )
-                }
-                inner()
-              }
-            },
-          )
-          EchoesSegmentedBar(
-            options = listOf("He / Him" to "He / Him", "She / Her" to "She / Her", "They / Them" to "They / Them"),
-            selected = draftPronouns,
-            onSelect = { draftPronouns = it },
-          )
-        }
-
         Button(
           onClick = {
             onUpdateSettings { it.copy(intensity = effectiveIntensity) }
-            onSavePreferences(draftTier, draftGenres, draftName.trim(), draftPronouns)
+            onSavePreferences(draftTier, draftGenres, defaultPlayerName, defaultPronouns)
             showPrefsSheet = false
           },
           shape = RoundedCornerShape(12.dp),

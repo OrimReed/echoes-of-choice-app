@@ -282,7 +282,72 @@ fun DevDashboardScreen(
                 }
                 if (data.genreDemand.isNotEmpty()) {
                   HorizontalDivider(color = hairline)
-                  KeyValueRow("Top Genres", data.genreDemand.take(3).joinToString(" · ") { "${it.genre} (${it.count})" })
+                  KeyValueRow("Reader Taste", data.genreDemand.take(4).joinToString(" · ") { "${it.genre} (${it.count})" })
+                }
+                if (data.customGenreDemand.isNotEmpty()) {
+                  HorizontalDivider(color = hairline)
+                  KeyValueRow("Custom Genres", data.customGenreDemand.take(4).joinToString(" · ") { "${it.genre} (${it.count})" })
+                }
+              }
+            }
+
+            // 3b. Recent Players & Gameplay
+            if (data.recentPlayers.isNotEmpty()) {
+              item {
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.card)
+                    .border(1.dp, hairline, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  SectionLabel("RECENT PLAYERS (${data.recentPlayers.size})")
+                  data.recentPlayers.forEachIndexed { idx, player ->
+                    if (idx > 0) HorizontalDivider(color = hairline)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                      ) {
+                        Text(
+                          text = player.email,
+                          fontSize = 13.sp,
+                          fontWeight = FontWeight.SemiBold,
+                          color = palette.ink,
+                          modifier = Modifier.weight(1f),
+                        )
+                        val activityLabel = buildString {
+                          append("${player.turns24h}p today")
+                          if (player.turns7d > player.turns24h) append(" · ${player.turns7d}p 7d")
+                        }
+                        Text(
+                          text = activityLabel,
+                          fontSize = 11.5.sp,
+                          color = palette.accent,
+                          fontWeight = FontWeight.SemiBold,
+                        )
+                      }
+                      if (player.lastTitle.isNotBlank()) {
+                        val modeLabel = if (player.lastMode.isNotBlank()) "${player.lastMode} · " else ""
+                        val chLabel = if (player.lastChapter > 0) " · Ch. ${player.lastChapter}" else ""
+                        Text(
+                          text = "$modeLabel${player.lastTitle}$chLabel",
+                          fontSize = 12.sp,
+                          color = palette.inkMuted,
+                        )
+                      }
+                      if (player.preferredGenres.isNotEmpty()) {
+                        Text(
+                          text = "Likes: ${player.preferredGenres.joinToString(", ")}",
+                          fontSize = 11.5.sp,
+                          color = palette.inkMuted.copy(alpha = 0.8f),
+                        )
+                      }
+                    }
+                  }
                 }
               }
             }

@@ -90,6 +90,17 @@ data class DevGenreStat(
   val count: Int,
 )
 
+data class DevPlayerActivity(
+  val email: String,
+  val lastActiveAt: String? = null,
+  val turns24h: Int = 0,
+  val turns7d: Int = 0,
+  val lastTitle: String = "",
+  val lastMode: String = "",
+  val lastChapter: Int = 0,
+  val preferredGenres: List<String> = emptyList(),
+)
+
 data class ReaderPreferencesPayload(
   val ageTier: String = "",
   val preferredGenres: List<String> = emptyList(),
@@ -128,6 +139,8 @@ data class DevDashboardData(
   val healthyKeys: Int = 0,
   val topBooks: List<DevBookStat> = emptyList(),
   val genreDemand: List<DevGenreStat> = emptyList(),
+  val customGenreDemand: List<DevGenreStat> = emptyList(),
+  val recentPlayers: List<DevPlayerActivity> = emptyList(),
   val ageBreakdown: Map<String, Int> = emptyMap(),
   val keys: List<DevKeyStatus> = emptyList(),
   val crashes: List<DevCrashItem> = emptyList(),
@@ -860,6 +873,8 @@ class SupabaseAiClient(
     val m = obj.optJSONObject("metrics") ?: JSONObject()
     val booksArr = obj.optJSONArray("topBooks") ?: JSONArray()
     val genreArr = obj.optJSONArray("genreDemand") ?: JSONArray()
+    val customGenreArr = obj.optJSONArray("customGenreDemand") ?: JSONArray()
+    val playersArr = obj.optJSONArray("recentPlayers") ?: JSONArray()
     val ageObj = obj.optJSONObject("ageBreakdown") ?: JSONObject()
     val keysArr = obj.optJSONArray("keys") ?: JSONArray()
     val crashesArr = obj.optJSONArray("crashes") ?: JSONArray()
@@ -899,6 +914,35 @@ class SupabaseAiClient(
         for (i in 0 until genreArr.length()) {
           val o = genreArr.optJSONObject(i) ?: continue
           add(DevGenreStat(o.optString("genre"), o.optInt("count")))
+        }
+      },
+      customGenreDemand = buildList {
+        for (i in 0 until customGenreArr.length()) {
+          val o = customGenreArr.optJSONObject(i) ?: continue
+          add(DevGenreStat(o.optString("genre"), o.optInt("count")))
+        }
+      },
+      recentPlayers = buildList {
+        for (i in 0 until playersArr.length()) {
+          val o = playersArr.optJSONObject(i) ?: continue
+          val prefs = o.optJSONArray("preferredGenres") ?: JSONArray()
+          add(
+            DevPlayerActivity(
+              email = o.optString("email"),
+              lastActiveAt = o.optString("lastActiveAt").takeIf { it.isNotBlank() && it != "null" },
+              turns24h = o.optInt("turns24h", 0),
+              turns7d = o.optInt("turns7d", 0),
+              lastTitle = o.optString("lastTitle", ""),
+              lastMode = o.optString("lastMode", ""),
+              lastChapter = o.optInt("lastChapter", 0),
+              preferredGenres = buildList {
+                for (j in 0 until prefs.length()) {
+                  val g = prefs.optString(j).trim()
+                  if (g.isNotBlank()) add(g)
+                }
+              },
+            ),
+          )
         }
       },
       ageBreakdown = buildMap {
