@@ -102,7 +102,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   private val settingsStore = SettingsStore(application)
 
   companion object {
-    const val MAX_ACTIVE_RUNS = 5
+    const val MAX_ACTIVE_RUNS = 3
     const val MAX_CUSTOM_ACTION_CHARS = 150
 
     private fun computeDeviceIdHash(context: Context): String = runCatching {
@@ -263,7 +263,12 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   var offlineBannerRetryable by mutableStateOf(true)
     private set
 
-  var inkwellStatus by mutableStateOf(InkwellStatus())
+  var inkwellStatus by mutableStateOf(
+    authSession?.userId?.let { uid ->
+      val cachedBadge = settingsStore.getInkwellBadge(uid)
+      if (cachedBadge.isNotBlank()) InkwellStatus(badgeLabel = cachedBadge) else InkwellStatus()
+    } ?: InkwellStatus(),
+  )
     private set
 
   val isDevUser: Boolean
@@ -294,6 +299,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
         val refreshed = authManager.refreshSession()
         if (refreshed is AuthResult.Success) {
           authSession = refreshed.session
+          refreshInkwellStatus()
         }
       }
     } else {
@@ -338,22 +344,43 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     viewModelScope.launch {
       val remotePrefs = aiClient.fetchReaderPreferences(session.accessToken, ::refreshJwtForClient)
       if (remotePrefs != null) {
-        val effCompleted = remotePrefs.onboardingCompleted || settingsStore.isOrimGuideDone()
-        settingsStore.saveReaderPreferences(
-          ageTier = remotePrefs.ageTier,
-          preferredGenres = remotePrefs.preferredGenres,
-          defaultPlayerName = remotePrefs.defaultPlayerName,
-          defaultPronouns = remotePrefs.defaultPronouns,
-          onboardingCompleted = effCompleted,
-        )
-        ageTier = remotePrefs.ageTier
-        preferredGenres = remotePrefs.preferredGenres
-        onboardingCompleted = effCompleted
-        if (remotePrefs.defaultPlayerName.isNotBlank()) lastPlayerName = remotePrefs.defaultPlayerName
-        if (remotePrefs.defaultPronouns.isNotBlank()) lastPronouns = remotePrefs.defaultPronouns
-        clampSettingsIntensityForAgeTier(remotePrefs.ageTier)
-        if (effCompleted && currentScreen == AppScreen.INTRO) {
-          currentScreen = AppScreen.HOME
+        if (!remotePrefs.onboardingCompleted && (onboardingCompleted || ageTier.isNotBlank() || preferredGenres.isNotEmpty())) {
+          // Guest already completed onboarding locally before signing in: preserve & upload their picks
+          val localPayload = ReaderPreferencesPayload(
+            ageTier = ageTier,
+            preferredGenres = preferredGenres,
+            defaultPlayerName = lastPlayerName,
+            defaultPronouns = lastPronouns,
+            onboardingCompleted = true,
+          )
+          onboardingCompleted = true
+          settingsStore.saveReaderPreferences(
+            ageTier = ageTier,
+            preferredGenres = preferredGenres,
+            defaultPlayerName = lastPlayerName,
+            defaultPronouns = lastPronouns,
+            onboardingCompleted = true,
+          )
+          aiClient.saveReaderPreferences(session.accessToken, localPayload, ::refreshJwtForClient)
+          if (currentScreen == AppScreen.INTRO) currentScreen = AppScreen.HOME
+        } else {
+          val effCompleted = remotePrefs.onboardingCompleted || settingsStore.isOrimGuideDone()
+          settingsStore.saveReaderPreferences(
+            ageTier = remotePrefs.ageTier,
+            preferredGenres = remotePrefs.preferredGenres,
+            defaultPlayerName = remotePrefs.defaultPlayerName,
+            defaultPronouns = remotePrefs.defaultPronouns,
+            onboardingCompleted = effCompleted,
+          )
+          ageTier = remotePrefs.ageTier
+          preferredGenres = remotePrefs.preferredGenres
+          onboardingCompleted = effCompleted
+          if (remotePrefs.defaultPlayerName.isNotBlank()) lastPlayerName = remotePrefs.defaultPlayerName
+          if (remotePrefs.defaultPronouns.isNotBlank()) lastPronouns = remotePrefs.defaultPronouns
+          clampSettingsIntensityForAgeTier(remotePrefs.ageTier)
+          if (effCompleted && currentScreen == AppScreen.INTRO) {
+            currentScreen = AppScreen.HOME
+          }
         }
       }
       val mergedAny = cloudRepo.mergeFromCloud(session, MAX_ACTIVE_RUNS, ::refreshJwtForClient)
@@ -364,10 +391,19 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   fun refreshInkwellStatus() {
-    val jwt = authSession?.accessToken ?: return
+    val session = authSession ?: return
+    val jwt = session.accessToken
+    if (jwt.isBlank()) return
     viewModelScope.launch {
-      aiClient.fetchInkwellStatus(jwt, ::refreshJwtForClient)?.let { status ->
-        inkwellStatus = status
+      var status = aiClient.fetchInkwellStatus(jwt, ::refreshJwtForClient)
+      if (status == null) {
+        kotlinx.coroutines.delay(600L)
+        val latestJwt = authSession?.accessToken ?: jwt
+        status = aiClient.fetchInkwellStatus(latestJwt, ::refreshJwtForClient)
+      }
+      status?.let { fresh ->
+        inkwellStatus = fresh
+        settingsStore.saveInkwellBadge(session.userId, fresh.badgeLabel)
       }
     }
   }
@@ -786,10 +822,41 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
 
   fun openReleaseUrl(url: String) {
     if (!url.startsWith("https://github.com/")) return
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val directUrl = if (url.endsWith(".apk", ignoreCase = true)) {
+      url
+    } else {
+      "https://github.com/OrimReed/echoes-of-choice-app/releases/latest/download/Echoes-of-Choice.apk"
     }
-    runCatching { getApplication<Application>().startActivity(intent) }
+    val app = getApplication<Application>()
+    val queued = runCatching {
+      val dm = app.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+        ?: return@runCatching false
+      val versionSuffix = (updateCheckState as? UpdateCheckState.UpdateAvailable)
+        ?.latestVersion?.replace(Regex("[^A-Za-z0-9._-]"), "")?.takeIf { it.isNotBlank() }
+        ?: "latest"
+      val fileName = "Echoes-of-Choice-$versionSuffix.apk"
+      val request = android.app.DownloadManager.Request(Uri.parse(directUrl))
+        .setTitle("Echoes of Choice $versionSuffix")
+        .setDescription("Downloading latest release...")
+        .setMimeType("application/vnd.android.package-archive")
+        .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        .setAllowedOverMetered(true)
+        .setAllowedOverRoaming(true)
+        .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
+      dm.enqueue(request)
+      android.widget.Toast.makeText(
+        app,
+        "Downloading $versionSuffix — tap notification when done to install.",
+        android.widget.Toast.LENGTH_LONG,
+      ).show()
+      true
+    }.getOrDefault(false)
+    if (!queued) {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUrl)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      runCatching { app.startActivity(intent) }
+    }
   }
 
   fun openStoryCover(book: FeaturedBookSummary) {
@@ -915,12 +982,12 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     offlineErrorBanner = null
     customInputDraft = ""
     rememberIdentity(playerName, pronouns)
+    skillBuildError = null
     isGenerating = true
     streamingText = ""
-    activeTurns = emptyList()
-    currentScreen = AppScreen.STORY
 
     viewModelScope.launch {
+      val startedAtMs = System.currentTimeMillis()
       when (
         val res = coordinator.startFeatured(
           userJwt = jwt,
@@ -936,17 +1003,21 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
         )
       ) {
         is StoryStartResult.Success -> {
+          val remainingMs = 1200L - (System.currentTimeMillis() - startedAtMs)
+          if (remainingMs > 0L) delay(remainingMs)
           cloudRepo.cacheRunLocally(res.snapshot, res.openingTurn)
           activeSnapshot = res.snapshot
           activeTurns = listOf(res.openingTurn)
           isGenerating = false
           refreshLibrary()
+          currentScreen = AppScreen.STORY
         }
         is StoryStartResult.Error -> {
           isGenerating = false
           if (res.isAuthExpired) {
             signOutWithMessage(res.message)
           } else {
+            skillBuildError = res.message
             offlineErrorBanner = res.message
             currentScreen = AppScreen.SKILL_BUILD
           }
@@ -1403,6 +1474,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
                 userJwt = authSession!!.accessToken,
                 actionText = trimmed,
                 playerName = snap.character.name,
+                previousProse = activeTurns.lastOrNull()?.proseText.orEmpty(),
                 onRefreshToken = ::refreshJwtForClient,
               )
             } else {
@@ -1487,7 +1559,10 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
             pendingChapterTransition = event.chapterTransition?.let {
               ChapterTransitionInfo(it.completedLabel, it.nextLabel, it.recap)
             }
-            event.inkwell?.let { inkwellStatus = it }
+            event.inkwell?.let {
+              inkwellStatus = it
+              authSession?.userId?.let { uid -> settingsStore.saveInkwellBadge(uid, it.badgeLabel) }
+            }
             lastFailedAction = null
             streamingText = ""
             pendingActionEcho = null
@@ -1509,9 +1584,9 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
               offlineBannerRetryable = !event.isQuotaExceeded && event.isOfflineOrNetwork
               lastFailedAction = if (offlineBannerRetryable) (trimmed to isCustomTyped) else null
               if (event.isQuotaExceeded) {
-                inkwellStatus = inkwellStatus.copy(inkPercent = 0)
+                val waitMins = event.retryAfterMinutes.takeIf { it > 0 } ?: 60
+                inkwellStatus = inkwellStatus.copy(inkPercent = 0, retryAfterMinutes = waitMins)
                 if (settings.readingRemindersEnabled) {
-                  val waitMins = inkwellStatus.retryAfterMinutes.takeIf { it > 0 } ?: 60
                   ReadingReminderScheduler.scheduleInkwellRefill(getApplication(), waitMins, snap.run.title)
                 }
               }

@@ -100,6 +100,13 @@ data class DomainHeadline(
 )
 
 @Serializable
+data class CastFate(
+  val name: String,
+  val role: String = "",
+  val fate: String = "",
+)
+
+@Serializable
 data class StoryRun(
   val id: String,
   val title: String,
@@ -139,6 +146,9 @@ data class StoryRun(
   val activeClocks: List<ClockSummary> = emptyList(),
   val domains: List<DomainHeadline> = emptyList(),
   val epilogueProse: String = "",
+  val endingOutcome: String = "",
+  val protagonistFate: String = "",
+  val castFates: List<CastFate> = emptyList(),
   val sagaBookNumber: Int = 1,
 )
 

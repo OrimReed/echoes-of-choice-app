@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
                 onContinueSaga = { sequelTargetSnapshot = snap },
                 onBack = vm::goBackFromBookReader,
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }
@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
                 onContinueToIdentity = { vm.navigateTo(AppScreen.IDENTITY_SETUP) },
                 onBack = { vm.navigateBack() },
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }
@@ -235,7 +235,7 @@ class MainActivity : ComponentActivity() {
                 onContinueToSkills = vm::proceedToSkillBuildFromIdentity,
                 onBack = { vm.navigateBack() },
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }
@@ -268,7 +268,7 @@ class MainActivity : ComponentActivity() {
                 onBeginStory = vm::finalizeCuratedStory,
                 onBack = vm::goBackFromSkillBuild,
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }
@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
                 onEnterStory = vm::enterCustomPrologueStory,
                 onBack = vm::goBackFromPrologue,
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }
@@ -344,7 +344,7 @@ class MainActivity : ComponentActivity() {
                 onOpenProfile = { vm.navigateTo(AppScreen.PROFILE) },
                 onOpenSettings = { vm.navigateTo(AppScreen.SETTINGS) },
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }
@@ -355,6 +355,7 @@ class MainActivity : ComponentActivity() {
               EpilogueScreen(
                 snapshot = snap,
                 finalTurn = vm.activeTurns.lastOrNull(),
+                turnsCount = vm.activeTurns.size,
                 proseSizeSp = vm.settings.proseSizeSp,
                 onReadBook = { vm.openBookReader(snap) },
                 onExportStory = { exportTargetSnapshot = snap },
@@ -362,7 +363,7 @@ class MainActivity : ComponentActivity() {
                 onFreshTimeline = { vm.startFreshTimeline(snap) },
                 onBackToLibrary = { vm.navigateTo(AppScreen.HOME) },
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }
@@ -376,7 +377,7 @@ class MainActivity : ComponentActivity() {
                 onUseItem = vm::insertItemIntoInput,
                 onBack = { vm.navigateBack() },
               )
-            } else {
+            } else if (!vm.isGenerating) {
               vm.navigateTo(AppScreen.HOME)
             }
           }

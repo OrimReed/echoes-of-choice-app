@@ -38,6 +38,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,7 +115,6 @@ fun StoryScreen(
   val isEnding = snapshot.run.lifecycleState == RunLifecycleState.ENDING ||
     snapshot.run.lifecycleState == RunLifecycleState.COMPLETED
   val allowCustomTyping = !isContinueOnly && !isEnding && !isGenerating && (latestTurn?.allowCustomInput != false)
-  var showCustomInput by remember(latestTurn?.id) { mutableStateOf(customInput.isNotBlank()) }
   var showQuickReaderSheet by remember { mutableStateOf(false) }
   var showFlagDialog by remember { mutableStateOf(false) }
   var flagDraft by remember { mutableStateOf("") }
@@ -122,10 +124,6 @@ fun StoryScreen(
   val openingReveal = remember { Animatable(1f) }
   var lastTurnWasStreamed by remember { mutableStateOf(false) }
   val isActOpening = latestTurn?.sceneNumber == 1 && turns.size <= 1
-
-  BackHandler(enabled = showCustomInput) {
-    showCustomInput = false
-  }
 
   LaunchedEffect(isGenerating, streamingText) {
     if (isGenerating && streamingText.isNotBlank()) {
@@ -148,21 +146,13 @@ fun StoryScreen(
         openingReveal.snapTo(0f)
         openingReveal.animateTo(
           targetValue = 1f,
-          animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+          animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
         )
       } else {
         openingReveal.snapTo(1f)
         pageAlpha.snapTo(0.25f)
         pageAlpha.animateTo(1f, animationSpec = tween(220))
       }
-    }
-  }
-  LaunchedEffect(customInput) {
-    if (customInput.isNotBlank()) showCustomInput = true
-  }
-  LaunchedEffect(showCustomInput) {
-    if (showCustomInput) {
-      runCatching { inputFocusRequester.requestFocus() }
     }
   }
 
@@ -180,12 +170,12 @@ fun StoryScreen(
       .navigationBarsPadding()
       .imePadding(),
   ) {
-    // Minimal Header: Library/Skip | Profile | Settings
+    // Minimal Header: Library/Skip | Chapter Progress | Aa | Journal
     Row(
       modifier = Modifier
         .fillMaxWidth()
         .padding(horizontal = 24.dp, vertical = 14.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -193,40 +183,52 @@ fun StoryScreen(
         fontSize = 13.5.sp,
         fontWeight = FontWeight.Medium,
         color = palette.inkMuted,
+        maxLines = 1,
+        softWrap = false,
         modifier = Modifier
           .clickable(onClick = onBackToLibrary)
           .padding(vertical = 4.dp),
       )
 
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        if (!isOrimGuide) {
-          val totalChapters = when (snapshot.run.storyLength) {
-            com.echoesofchoice.app.domain.StoryLength.SHORT -> 3
-            com.echoesofchoice.app.domain.StoryLength.FULL -> 5
-            com.echoesofchoice.app.domain.StoryLength.EPIC -> 8
-          }
-          val currentBeat = snapshot.run.chapterSpine.firstOrNull { it.chapter == snapshot.run.currentAct }
-          val chLabel = currentBeat?.label?.takeIf { it.isNotBlank() && !it.startsWith("Chapter ", true) }
-          val headerProgress = if (chLabel != null) {
-            "$chLabel (${snapshot.run.currentAct}/$totalChapters)"
-          } else {
-            "Ch. ${snapshot.run.currentAct}/$totalChapters"
-          }
-          Text(
-            text = headerProgress,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = palette.inkMuted,
-          )
+      if (!isOrimGuide) {
+        val totalChapters = when (snapshot.run.storyLength) {
+          com.echoesofchoice.app.domain.StoryLength.SHORT -> 3
+          com.echoesofchoice.app.domain.StoryLength.FULL -> 5
+          com.echoesofchoice.app.domain.StoryLength.EPIC -> 8
         }
+        val currentBeat = snapshot.run.chapterSpine.firstOrNull { it.chapter == snapshot.run.currentAct }
+        val chLabel = currentBeat?.label?.takeIf { it.isNotBlank() && !it.startsWith("Chapter ", true) }
+        val headerProgress = if (chLabel != null) {
+          "$chLabel (${snapshot.run.currentAct}/$totalChapters)"
+        } else {
+          "Ch. ${snapshot.run.currentAct}/$totalChapters"
+        }
+        Text(
+          text = headerProgress,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Medium,
+          color = palette.inkMuted,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          textAlign = TextAlign.End,
+          modifier = Modifier.weight(1f),
+        )
+      } else {
+        Spacer(Modifier.weight(1f))
+      }
+
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 8.dp),
+      ) {
         Text(
           text = "Aa",
           fontSize = 14.sp,
           fontWeight = FontWeight.SemiBold,
           color = palette.accent,
+          maxLines = 1,
+          softWrap = false,
           modifier = Modifier
             .clickable { showQuickReaderSheet = true }
             .padding(vertical = 4.dp, horizontal = 2.dp),
@@ -236,6 +238,9 @@ fun StoryScreen(
           fontSize = 13.5.sp,
           fontWeight = FontWeight.Medium,
           color = palette.ink,
+          maxLines = 1,
+          softWrap = false,
+          overflow = TextOverflow.Visible,
           modifier = Modifier
             .clickable(onClick = onOpenProfile)
             .padding(vertical = 4.dp),
@@ -407,7 +412,19 @@ fun StoryScreen(
           }
         }
 
-        val cue = latestTurn.outcomeCue?.trim().orEmpty()
+        // Echo the player's action first, then show the skill check outcome below it
+        val echoedInput = latestTurn.playerInput?.trim().orEmpty()
+        if (echoedInput.isNotBlank() && !echoedInput.startsWith("Begin Chapter", ignoreCase = true)) {
+          Text(
+            text = "“$echoedInput”",
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            fontStyle = FontStyle.Italic,
+            color = palette.inkMuted,
+          )
+        }
+
+        val cue = formatOutcomeCue(latestTurn.outcomeCue?.trim().orEmpty())
         if (cue.isNotBlank() && settings.numberVisibility != NumberVisibility.KEEP_HIDDEN) {
           Text(
             text = cue,
@@ -419,18 +436,6 @@ fun StoryScreen(
               alpha = proseProgress
               translationY = (1f - proseProgress) * 10f
             },
-          )
-        }
-
-        // Echo the player's action seamlessly (matches streaming state so nothing vanishes on completion)
-        val echoedInput = latestTurn.playerInput?.trim().orEmpty()
-        if (echoedInput.isNotBlank() && !echoedInput.startsWith("Begin Chapter", ignoreCase = true)) {
-          Text(
-            text = "“$echoedInput”",
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
-            fontStyle = FontStyle.Italic,
-            color = palette.inkMuted,
           )
         }
 
@@ -461,8 +466,10 @@ fun StoryScreen(
               .padding(vertical = 15.dp),
             contentAlignment = Alignment.Center,
           ) {
+            val isAftermath = snapshot.run.protagonistFate == "FALLEN" ||
+              snapshot.run.endingOutcome == "EARLY_DEATH"
             Text(
-              text = "Close Book",
+              text = if (isAftermath) "View Aftermath" else "Read Epilogue",
               fontSize = 15.5.sp,
               fontWeight = FontWeight.SemiBold,
               color = palette.onAccent,
@@ -511,170 +518,248 @@ fun StoryScreen(
             )
           }
         } else {
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (latestTurn.choices.isNotEmpty()) {
-              latestTurn.choices.forEachIndexed { index, rawChoice ->
-                val lockMatch = Regex("^\\[LOCKED:\\s*([^\\]]+)\\]\\s*(.+)$", RegexOption.IGNORE_CASE).find(rawChoice.trim())
-                val isLocked = lockMatch != null
-                val lockReason = lockMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
-                val choiceText = lockMatch?.groupValues?.getOrNull(2)?.trim() ?: rawChoice
-
-                val choiceProgress = if (isActOpening) {
-                  val start = (0.32f + index * 0.14f).coerceAtMost(0.70f)
-                  ((openingReveal.value - start) / 0.30f).coerceIn(0f, 1f)
-                } else {
-                  1f
-                }
-                Row(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                      alpha = if (isLocked) choiceProgress * 0.45f else choiceProgress
-                      translationY = (1f - choiceProgress) * 8f
-                    }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isLocked) palette.cardMuted.copy(alpha = 0.65f) else palette.card)
-                    .border(1.dp, hairline, RoundedCornerShape(12.dp))
-                    .clickable(enabled = !isLocked) {
-                      fireHaptic()
-                      onSelectChoice(choiceText)
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                  horizontalArrangement = Arrangement.spacedBy(12.dp),
-                  verticalAlignment = Alignment.Top,
-                ) {
-                  Box(
-                    modifier = Modifier
-                      .padding(top = 8.dp)
-                      .size(6.dp)
-                      .clip(CircleShape)
-                      .background(if (isLocked) palette.inkMuted.copy(alpha = 0.45f) else palette.accent),
-                  )
-                  Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                  ) {
-                    Text(
-                      text = choiceText,
-                      fontSize = 15.5.sp,
-                      lineHeight = 22.sp,
-                      color = if (isLocked) palette.inkMuted else palette.ink,
-                    )
-                    if (isLocked && lockReason.isNotBlank()) {
-                      Text(
-                        text = lockReason,
-                        fontSize = 12.sp,
-                        color = palette.inkMuted,
-                      )
-                    }
-                  }
-                  if (!isLocked) {
-                    Text(
-                      text = "›",
-                      fontSize = 18.sp,
-                      color = palette.inkMuted.copy(alpha = 0.55f),
-                      modifier = Modifier.padding(top = 1.dp),
-                    )
-                  }
-                }
-              }
+          var selectedChoiceIndex by remember(latestTurn.id) { mutableStateOf<Int?>(null) }
+          var isCustomSelected by remember(latestTurn.id) { mutableStateOf(customInput.isNotBlank()) }
+          LaunchedEffect(customInput) {
+            if (customInput.isNotBlank()) {
+              selectedChoiceIndex = null
+              isCustomSelected = true
             }
-            if (allowCustomTyping && !showCustomInput) {
-              Row(
+          }
+          BackHandler(enabled = allowCustomTyping && isCustomSelected) {
+            isCustomSelected = false
+          }
+          LaunchedEffect(isCustomSelected) {
+            if (isCustomSelected) {
+              runCatching { inputFocusRequester.requestFocus() }
+            }
+          }
+          val parsedChoices = remember(latestTurn.id, latestTurn.choices) {
+            val lockRegex = Regex("^\\[LOCKED:\\s*([^\\]]+)\\]\\s*(.+)$", RegexOption.IGNORE_CASE)
+            latestTurn.choices.map { rawChoice ->
+              val match = lockRegex.find(rawChoice.trim())
+              Triple(match != null, match?.groupValues?.getOrNull(1)?.trim().orEmpty(), match?.groupValues?.getOrNull(2)?.trim() ?: rawChoice)
+            }
+          }
+          val selectedChoiceText = if (isCustomSelected) {
+            null
+          } else {
+            selectedChoiceIndex?.let { idx ->
+              parsedChoices.getOrNull(idx)?.takeIf { !it.first }?.third
+            }
+          }
+          val canSubmitCustom = allowCustomTyping && isCustomSelected && customInput.count { it.isLetterOrDigit() } >= 2
+          val canPressNext = selectedChoiceText != null || canSubmitCustom
+
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (parsedChoices.isNotEmpty() || allowCustomTyping) {
+              Column(
                 modifier = Modifier
                   .fillMaxWidth()
                   .clip(RoundedCornerShape(12.dp))
-                  .background(palette.cardMuted.copy(alpha = 0.55f))
-                  .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
-                  .clickable { showCustomInput = true }
-                  .padding(horizontal = 16.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                  .background(palette.card)
+                  .border(1.dp, hairline, RoundedCornerShape(12.dp)),
+              ) {
+                parsedChoices.forEachIndexed { index, (isLocked, lockReason, choiceText) ->
+                  val isSelected = !isCustomSelected && selectedChoiceIndex == index && !isLocked
+                  val choiceProgress = if (isActOpening) {
+                    val start = (0.32f + index * 0.14f).coerceAtMost(0.70f)
+                    ((openingReveal.value - start) / 0.30f).coerceIn(0f, 1f)
+                  } else {
+                    1f
+                  }
+                  if (index > 0) {
+                    HorizontalDivider(color = hairline)
+                  }
+                  Row(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .graphicsLayer {
+                        alpha = if (isLocked) choiceProgress * 0.45f else choiceProgress
+                        translationY = (1f - choiceProgress) * 6f
+                      }
+                      .background(
+                        when {
+                          isLocked -> palette.cardMuted.copy(alpha = 0.5f)
+                          isSelected -> palette.accent.copy(alpha = 0.10f)
+                          else -> Color.Transparent
+                        },
+                      )
+                      .clickable(enabled = !isLocked) {
+                        fireHaptic()
+                        isCustomSelected = false
+                        selectedChoiceIndex = index
+                      }
+                      .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                  ) {
+                    Box(
+                      modifier = Modifier
+                        .padding(top = 3.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .border(
+                          width = 1.6.dp,
+                          color = when {
+                            isLocked -> palette.inkMuted.copy(alpha = 0.35f)
+                            isSelected -> palette.accent
+                            else -> palette.inkMuted.copy(alpha = 0.55f)
+                          },
+                          shape = CircleShape,
+                        ),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      if (isSelected) {
+                        Box(
+                          modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent),
+                        )
+                      }
+                    }
+                    Column(
+                      modifier = Modifier.weight(1f),
+                      verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                      Text(
+                        text = choiceText,
+                        fontSize = 15.5.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isLocked) palette.inkMuted else palette.ink,
+                      )
+                      if (isLocked && lockReason.isNotBlank()) {
+                        Text(
+                          text = lockReason,
+                          fontSize = 12.sp,
+                          color = palette.inkMuted,
+                        )
+                      }
+                    }
+                  }
+                }
+                if (allowCustomTyping) {
+                  if (parsedChoices.isNotEmpty()) {
+                    HorizontalDivider(color = hairline)
+                  }
+                  Row(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .background(
+                        if (isCustomSelected) palette.accent.copy(alpha = 0.10f) else Color.Transparent,
+                      )
+                      .clickable {
+                        fireHaptic()
+                        selectedChoiceIndex = null
+                        isCustomSelected = true
+                      }
+                      .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                  ) {
+                    Box(
+                      modifier = Modifier
+                        .padding(top = 3.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .border(
+                          width = 1.6.dp,
+                          color = if (isCustomSelected) palette.accent else palette.inkMuted.copy(alpha = 0.55f),
+                          shape = CircleShape,
+                        ),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      if (isCustomSelected) {
+                        Box(
+                          modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent),
+                        )
+                      }
+                    }
+                    Column(
+                      modifier = Modifier.weight(1f),
+                      verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                      if (!isCustomSelected) {
+                        Text(
+                          text = "Write your own action",
+                          fontSize = 15.5.sp,
+                          lineHeight = 22.sp,
+                          color = palette.ink.copy(alpha = 0.85f),
+                        )
+                      } else {
+                        BasicTextField(
+                          value = customInput,
+                          onValueChange = { onCustomInputChange(it.take(150)) },
+                          maxLines = 4,
+                          textStyle = TextStyle(fontSize = 15.5.sp, lineHeight = 22.sp, color = palette.ink),
+                          cursorBrush = SolidColor(palette.accent),
+                          decorationBox = { inner ->
+                            if (customInput.isEmpty()) {
+                              Text(
+                                text = "Describe what you say or do...",
+                                fontSize = 15.5.sp,
+                                lineHeight = 22.sp,
+                                color = palette.inkMuted.copy(alpha = 0.55f),
+                              )
+                            }
+                            inner()
+                          },
+                          modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(inputFocusRequester),
+                        )
+                        if (customInput.length >= 110) {
+                          Text(
+                            text = "${customInput.length}/150",
+                            fontSize = 11.sp,
+                            color = if (customInput.length >= 145) palette.accent else palette.inkMuted,
+                          )
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(
+                    if (canPressNext) palette.accent else palette.cardMuted,
+                  )
+                  .border(
+                    width = 1.dp,
+                    color = if (canPressNext) palette.accent else hairline,
+                    shape = RoundedCornerShape(12.dp),
+                  )
+                  .clickable(enabled = canPressNext) {
+                    fireHaptic()
+                    if (isCustomSelected) {
+                      onSubmitCustom(customInput.trim())
+                      isCustomSelected = false
+                    } else {
+                      val chosen = selectedChoiceText ?: return@clickable
+                      onSelectChoice(chosen)
+                    }
+                  }
+                  .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
               ) {
                 Text(
-                  text = "+",
-                  fontSize = 16.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = palette.accent,
-                )
-                Text(
-                  text = "Write your own action",
-                  fontSize = 15.sp,
-                  fontWeight = FontWeight.Medium,
-                  color = palette.ink.copy(alpha = 0.85f),
+                  text = "Next",
+                  fontSize = 15.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = if (canPressNext) palette.onAccent else palette.inkMuted,
                 )
               }
             }
           }
-        }
-      }
-    }
-
-    // Slim Bottom Input Bar (only shown when user taps "Write your own action")
-    if (allowCustomTyping && showCustomInput) {
-      HorizontalDivider(color = hairline)
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .background(palette.canvas)
-          .padding(horizontal = 24.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        BasicTextField(
-          value = customInput,
-          onValueChange = { onCustomInputChange(it.take(150)) },
-          maxLines = 3,
-          textStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = palette.ink),
-          cursorBrush = SolidColor(palette.accent),
-          decorationBox = { inner ->
-            if (customInput.isEmpty()) {
-              Text(
-                text = "Write your own action...",
-                fontSize = 15.sp,
-                color = palette.inkMuted.copy(alpha = 0.55f),
-              )
-            }
-            inner()
-          },
-          modifier = Modifier
-            .weight(1f)
-            .focusRequester(inputFocusRequester)
-            .padding(vertical = 6.dp),
-        )
-
-        if (customInput.length >= 110) {
-          Text(
-            text = "${customInput.length}/150",
-            fontSize = 11.sp,
-            color = if (customInput.length >= 145) palette.accent else palette.inkMuted,
-          )
-        }
-
-        val canSend = customInput.count { it.isLetterOrDigit() } >= 2
-        if (!canSend) {
-          Text(
-            text = "Close",
-            fontSize = 13.5.sp,
-            color = palette.inkMuted,
-            modifier = Modifier
-              .clickable { showCustomInput = false }
-              .padding(vertical = 6.dp, horizontal = 4.dp),
-          )
-        } else {
-          Text(
-            text = "Send",
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.accent,
-            modifier = Modifier
-              .clickable {
-                fireHaptic()
-                onSubmitCustom(customInput.trim())
-                showCustomInput = false
-              }
-              .padding(vertical = 6.dp, horizontal = 4.dp),
-          )
         }
       }
     }
@@ -890,6 +975,14 @@ private fun PageTurnBreath(color: androidx.compose.ui.graphics.Color) {
       .alpha(alpha)
       .background(color),
   )
+}
+
+internal fun formatOutcomeCue(raw: String): String {
+  if (raw.isBlank()) return ""
+  return raw
+    .replace("· Landed", "· Succeeded")
+    .replace("· Won at a cost", "· Costly")
+    .replace("· Fell short", "· Backfired")
 }
 
 internal fun formatInlineItalics(raw: String): AnnotatedString {

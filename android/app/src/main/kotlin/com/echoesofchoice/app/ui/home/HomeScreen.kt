@@ -69,6 +69,7 @@ import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.RunLifecycleState
 import com.echoesofchoice.app.domain.StoryLength
 import com.echoesofchoice.app.ui.EchoesViewModel
+import com.echoesofchoice.app.ui.theme.EchoesSegmentedBar
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 
@@ -315,155 +316,99 @@ fun HomeScreen(
       contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-      // 0. Way 2 NOW READING Minimalist Split Banner (Top)
+      // 0. The Reading Desk (Flat Editorial Active Book)
       item {
         val current = if (activeRuns.isNotEmpty()) activeRuns[previewIndex % activeRuns.size] else null
-        val nextBook = if (activeRuns.size >= 2) activeRuns[(previewIndex + 1) % activeRuns.size] else null
 
         Column(
-          modifier = Modifier.padding(horizontal = 24.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(16.dp))
-              .background(palette.glassSurface)
-              .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(listOf(palette.glassBorderTop, palette.glassBorderBottom)),
-                shape = RoundedCornerShape(16.dp),
-              ),
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
           ) {
+            Text(
+              text = if (current != null) "NOW READING · CH. ${current.run.currentAct}" else "YOUR LIBRARY",
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 0.9.sp,
+              color = palette.accent,
+            )
+            if (current != null) {
+              Text(
+                text = if (activeRuns.size > 1) "Switch (${activeRuns.size}) ▾" else "Manage",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.accent,
+                modifier = Modifier
+                  .clickable {
+                    capNotice = false
+                    showActiveSheet = true
+                  }
+                  .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+              )
+            }
+          }
+
+          if (current != null) {
             Column(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Text(
-                  text = if (current != null) "NOW READING" else "YOUR LIBRARY",
-                  fontSize = 10.sp,
-                  fontWeight = FontWeight.Bold,
-                  letterSpacing = 0.9.sp,
-                  color = palette.accent,
-                )
-                if (current != null) {
-                  Text(
-                    text = "Manage",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.inkMuted,
-                    modifier = Modifier
-                      .clickable {
-                        capNotice = false
-                        showActiveSheet = true
-                      }
-                      .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
-                  )
-                }
-              }
-
-              if (current != null) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Column(
-                    modifier = Modifier
-                      .weight(1f)
-                      .clickable { onResumeRun(current) },
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                  ) {
-                    Text(
-                      text = current.run.title,
-                      style = EchoesType.titleSerif.copy(fontSize = 18.sp, lineHeight = 22.sp),
-                      color = palette.ink,
-                      maxLines = 2,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                    val chLabel = current.run.chapterTitle.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
-                    Text(
-                      text = "As ${current.character.name} · Ch. ${current.run.currentAct}$chLabel",
-                      fontSize = 12.5.sp,
-                      color = palette.inkMuted,
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                  }
-                  Spacer(Modifier.width(12.dp))
-                  Box(
-                    modifier = Modifier
-                      .clip(RoundedCornerShape(10.dp))
-                      .background(palette.accent)
-                      .clickable { onResumeRun(current) }
-                      .padding(horizontal = 16.dp, vertical = 10.dp),
-                  ) {
-                    Text(
-                      text = "Resume",
-                      fontSize = 13.sp,
-                      fontWeight = FontWeight.Bold,
-                      color = palette.onAccent,
-                    )
-                  }
-                }
-              } else {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                  Text(
-                    text = "Ready for a new story",
-                    style = EchoesType.titleSerif.copy(fontSize = 18.sp),
-                    color = palette.ink,
-                  )
-                  Text(
-                    text = "Pick a featured book below, or create your own.",
-                    fontSize = 12.5.sp,
-                    color = palette.inkMuted,
-                  )
-                }
-              }
-            }
-          }
-
-          if (current != null && nextBook != null) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
+                .clickable { onResumeRun(current) },
+              verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Text(
-                text = "2nd: ${nextBook.run.title}",
-                fontSize = 12.sp,
+                text = current.run.title,
+                style = EchoesType.titleSerif.copy(fontSize = 23.sp, lineHeight = 28.sp),
+                color = palette.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+              )
+              val chLabel = current.run.chapterTitle.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+              Text(
+                text = "As ${current.character.name}$chLabel",
+                fontSize = 13.5.sp,
                 color = palette.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                  .weight(1f)
-                  .clickable { previewIndex += 1 },
               )
-              Spacer(Modifier.width(12.dp))
-              Row(
-                modifier = Modifier.clickable { previewIndex += 1 },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-              ) {
-                ReshuffleIcon(color = palette.accent)
-                Text(
-                  text = "Switch",
-                  fontSize = 12.5.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = palette.accent,
-                )
-              }
+            }
+            Spacer(Modifier.height(2.dp))
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.accent)
+                .clickable { onResumeRun(current) }
+                .padding(vertical = 13.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = "Resume Story",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.onAccent,
+              )
+            }
+          } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text(
+                text = "Ready for a new story",
+                style = EchoesType.titleSerif.copy(fontSize = 21.sp),
+                color = palette.ink,
+              )
+              Text(
+                text = "Pick a featured book below, or write your own.",
+                fontSize = 13.5.sp,
+                color = palette.inkMuted,
+              )
             }
           }
+          HorizontalDivider(color = hairline, modifier = Modifier.padding(top = 6.dp))
         }
       }
 
@@ -525,8 +470,8 @@ fun HomeScreen(
               val isReadingThis = activeRuns.any { it.run.title.equals(story.title, ignoreCase = true) }
               Box(
                 modifier = Modifier
-                  .width(184.dp)
-                  .height(232.dp)
+                  .width(168.dp)
+                  .height(210.dp)
                   .clip(RoundedCornerShape(16.dp))
                   .background(coverGradientForGenre(story.id))
                   .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
@@ -606,11 +551,11 @@ fun HomeScreen(
         }
       }
 
-      // 2. Start Fresh (2-Column Book Cover Pair)
+      // 2. Start Fresh (Compact 2-Button Strip)
       item {
         Column(
           modifier = Modifier.padding(horizontal = 24.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Text(
             text = "START FRESH",
@@ -622,260 +567,62 @@ fun HomeScreen(
 
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            // Custom Story — Unwritten Parchment Cover
-            Box(
+            Column(
               modifier = Modifier
                 .weight(1f)
-                .height(216.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.cardMuted)
-                .drawBehind {
-                  drawRoundRect(
-                    color = palette.accent.copy(alpha = 0.45f),
-                    cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()),
-                    style = Stroke(
-                      width = 1.5.dp.toPx(),
-                      pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f),
-                    ),
-                  )
-                }
-                .clickable { guardNewStory(onOpenCustomTale) },
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.card)
+                .border(1.dp, hairline, RoundedCornerShape(12.dp))
+                .clickable { guardNewStory(onOpenCustomTale) }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+              verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-              Box(
-                modifier = Modifier
-                  .fillMaxHeight()
-                  .width(5.dp)
-                  .background(palette.accent.copy(alpha = 0.22f)),
+              Text(
+                text = "✎ Custom Story",
+                style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
-              Column(
-                modifier = Modifier
-                  .fillMaxSize()
-                  .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Text(
-                    text = "CUSTOM",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.9.sp,
-                    color = palette.accent,
-                  )
-                  Text(
-                    text = "✎",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.accent,
-                  )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                  Text(
-                    text = "Custom Story",
-                    style = EchoesType.titleSerif.copy(fontSize = 17.sp, lineHeight = 21.sp),
-                    color = palette.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                  Box(
-                    modifier = Modifier
-                      .width(24.dp)
-                      .height(1.dp)
-                      .background(palette.ink.copy(alpha = 0.20f)),
-                  )
-                  Text(
-                    text = "Pitch your own world, cast, and twist.",
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.5.sp,
-                    color = palette.inkMuted,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-
-                Text(
-                  text = "Write cover ›",
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = palette.accent,
-                )
-              }
+              Text(
+                text = "Pitch your own world",
+                fontSize = 12.sp,
+                color = palette.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
 
-            // Surprise Me — Dark Mystery Edition Cover
-            Box(
+            Column(
               modifier = Modifier
                 .weight(1f)
-                .height(216.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(
                   Brush.linearGradient(
                     listOf(Color(0xFF2C2638), Color(0xFF191622)),
                   ),
                 )
-                .border(
-                  width = if (wildcardExpanded) 1.5.dp else 1.dp,
-                  color = if (wildcardExpanded) palette.accent else Color.White.copy(alpha = 0.12f),
-                  shape = RoundedCornerShape(16.dp),
-                )
-                .clickable { guardNewStory { wildcardExpanded = !wildcardExpanded } },
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                .clickable { guardNewStory { wildcardExpanded = true } }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+              verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-              Box(
-                modifier = Modifier
-                  .fillMaxHeight()
-                  .width(5.dp)
-                  .background(Color.White.copy(alpha = 0.16f)),
+              Text(
+                text = "? Surprise Me",
+                style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+                color = Color(0xFFFBF8F3),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
-              Column(
-                modifier = Modifier
-                  .fillMaxSize()
-                  .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Text(
-                    text = "WILDCARD",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.9.sp,
-                    color = com.echoesofchoice.app.ui.theme.CoverPillTint,
-                  )
-                  Text(
-                    text = "?",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = com.echoesofchoice.app.ui.theme.CoverPillTint,
-                  )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                  Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                  ) {
-                    Text(
-                      text = "?",
-                      style = EchoesType.titleSerif.copy(fontSize = 28.sp, lineHeight = 30.sp),
-                      color = com.echoesofchoice.app.ui.theme.CoverPillTint,
-                    )
-                  }
-                  Text(
-                    text = "Surprise Me",
-                    style = EchoesType.titleSerif.copy(fontSize = 17.sp, lineHeight = 21.sp),
-                    color = Color(0xFFFBF8F3),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                  Box(
-                    modifier = Modifier
-                      .width(24.dp)
-                      .height(1.dp)
-                      .background(Color(0xFFFBF8F3).copy(alpha = 0.28f)),
-                  )
-                  Text(
-                    text = "One name. Random era & stakes.",
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.5.sp,
-                    color = Color(0xFFEFECE6).copy(alpha = 0.84f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-
-                Text(
-                  text = if (wildcardExpanded) "Close" else "Spin fate ›",
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = com.echoesofchoice.app.ui.theme.CoverPillTint,
-                )
-              }
-            }
-          }
-
-          if (wildcardExpanded) {
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(palette.card)
-                .border(1.dp, hairline, RoundedCornerShape(14.dp))
-                .padding(16.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              Column(modifier = Modifier.fillMaxWidth()) {
-                BasicTextField(
-                  value = wildcardName,
-                  onValueChange = { wildcardName = it },
-                  singleLine = true,
-                  textStyle = TextStyle(fontSize = 15.sp, color = palette.ink),
-                  cursorBrush = SolidColor(palette.accent),
-                  decorationBox = { inner ->
-                    if (wildcardName.isEmpty()) {
-                      Text(
-                        text = "Your name (or leave blank)",
-                        fontSize = 15.sp,
-                        color = palette.inkMuted.copy(alpha = 0.6f),
-                      )
-                    }
-                    inner()
-                  },
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                )
-                HorizontalDivider(color = palette.accent.copy(alpha = 0.5f))
-              }
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  listOf(
-                    StoryLength.SHORT to "3 Ch.",
-                    StoryLength.FULL to "5 Ch.",
-                    StoryLength.EPIC to "8 Ch.",
-                  ).forEach { (len, label) ->
-                    val sel = wildcardLength == len
-                    Box(
-                      modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (sel) palette.accent else palette.cardMuted)
-                        .clickable { wildcardLength = len }
-                        .padding(horizontal = 11.dp, vertical = 7.dp),
-                    ) {
-                      Text(
-                        text = label,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (sel) palette.onAccent else palette.ink,
-                      )
-                    }
-                  }
-                }
-                Text(
-                  text = "Begin",
-                  fontSize = 14.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = palette.accent,
-                  modifier = Modifier
-                    .clickable {
-                      onStartWildcard(wildcardName.trim().ifBlank { "Rowan" }, wildcardLength)
-                      wildcardExpanded = false
-                    }
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
-                )
-              }
+              Text(
+                text = "Random era & stakes",
+                fontSize = 12.sp,
+                color = Color(0xFFEFECE6).copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
         }
@@ -906,6 +653,93 @@ fun HomeScreen(
               color = palette.accent,
             )
           }
+        }
+      }
+    }
+  }
+
+  // Wildcard Surprise Me Sheet
+  if (wildcardExpanded) {
+    ModalBottomSheet(
+      onDismissRequest = { wildcardExpanded = false },
+      containerColor = palette.card,
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 24.dp)
+          .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(
+            text = "WILDCARD",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.9.sp,
+            color = palette.accent,
+          )
+          Text(
+            text = "Surprise Me",
+            style = EchoesType.titleSerif.copy(fontSize = 21.sp),
+            color = palette.ink,
+          )
+          Text(
+            text = "Drop into an unexpected era, cast, and opening dilemma.",
+            fontSize = 13.5.sp,
+            color = palette.inkMuted,
+          )
+        }
+        Column(modifier = Modifier.fillMaxWidth()) {
+          BasicTextField(
+            value = wildcardName,
+            onValueChange = { wildcardName = it },
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 15.5.sp, color = palette.ink),
+            cursorBrush = SolidColor(palette.accent),
+            decorationBox = { inner ->
+              if (wildcardName.isEmpty()) {
+                Text(
+                  text = "Your name (or leave blank)",
+                  fontSize = 15.sp,
+                  color = palette.inkMuted.copy(alpha = 0.6f),
+                )
+              }
+              inner()
+            },
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(vertical = 8.dp),
+          )
+          HorizontalDivider(color = hairline)
+        }
+        EchoesSegmentedBar(
+          options = listOf(
+            StoryLength.SHORT to "3 Chapters",
+            StoryLength.FULL to "5 Chapters",
+            StoryLength.EPIC to "8 Chapters",
+          ),
+          selected = wildcardLength,
+          onSelect = { wildcardLength = it },
+        )
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.accent)
+            .clickable {
+              onStartWildcard(wildcardName.trim().ifBlank { "Rowan" }, wildcardLength)
+              wildcardExpanded = false
+            }
+            .padding(vertical = 13.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = "Spin Fate",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.onAccent,
+          )
         }
       }
     }

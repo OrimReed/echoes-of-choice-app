@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.StoryLength
+import com.echoesofchoice.app.ui.theme.DropdownChoice
+import com.echoesofchoice.app.ui.theme.EchoesDropdownField
+import com.echoesofchoice.app.ui.theme.EchoesSegmentedBar
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 
@@ -118,46 +121,17 @@ fun SequelSetupSheet(
         }
       }
 
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-          text = "When does Book $nextBookNum open?",
-          fontSize = 13.5.sp,
-          fontWeight = FontWeight.SemiBold,
-          color = palette.ink,
-        )
-        listOf(
-          "IMMEDIATE" to "Right after Book ${snapshot.run.sagaBookNumber} ends",
-          "DAYS_LATER" to "Days or weeks later",
-          "YEARS_LATER" to "A few years later",
-        ).forEach { (key, label) ->
-          val selected = timeSkip == key
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(10.dp))
-              .background(if (selected) palette.accent.copy(alpha = 0.14f) else palette.cardMuted)
-              .border(
-                width = 1.dp,
-                color = if (selected) palette.accent else hairline,
-                shape = RoundedCornerShape(10.dp),
-              )
-              .clickable { timeSkip = key }
-              .padding(horizontal = 14.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = label,
-              fontSize = 14.sp,
-              fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-              color = palette.ink,
-            )
-            if (selected) {
-              Text("Selected", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.accent)
-            }
-          }
-        }
-      }
+      val timeSkipOptions = listOf(
+        DropdownChoice("IMMEDIATE", "Right after Book ${snapshot.run.sagaBookNumber} ends"),
+        DropdownChoice("DAYS_LATER", "Days or weeks later"),
+        DropdownChoice("YEARS_LATER", "A few years later"),
+      )
+      EchoesDropdownField(
+        label = "When does Book $nextBookNum open?",
+        selectedLabel = timeSkipOptions.first { it.value == timeSkip }.label,
+        options = timeSkipOptions,
+        onSelect = { timeSkip = it },
+      )
 
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -195,31 +169,15 @@ fun SequelSetupSheet(
           fontWeight = FontWeight.SemiBold,
           color = palette.ink,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf(
+        EchoesSegmentedBar(
+          options = listOf(
             StoryLength.SHORT to "Short (3 Ch.)",
             StoryLength.FULL to "Full (5 Ch.)",
             StoryLength.EPIC to "Epic (8 Ch.)",
-          ).forEach { (len, label) ->
-            val selected = storyLength == len
-            Box(
-              modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (selected) palette.accent else palette.cardMuted)
-                .clickable { storyLength = len }
-                .padding(vertical = 10.dp),
-              contentAlignment = Alignment.Center,
-            ) {
-              Text(
-                text = label,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) palette.onAccent else palette.ink,
-              )
-            }
-          }
-        }
+          ),
+          selected = storyLength,
+          onSelect = { storyLength = it },
+        )
       }
 
       Row(

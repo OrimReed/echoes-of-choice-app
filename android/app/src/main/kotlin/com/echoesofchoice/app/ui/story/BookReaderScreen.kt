@@ -301,7 +301,10 @@ fun BookReaderScreen(
                 color = palette.ink,
               )
               HorizontalDivider(color = hairline)
-              if (snapshot.run.id != "orim_guide") {
+              if (snapshot.run.id != "orim_guide" &&
+                snapshot.run.protagonistFate != "FALLEN" &&
+                snapshot.run.endingOutcome != "EARLY_DEATH"
+              ) {
                 Button(
                   onClick = onContinueSaga,
                   colors = ButtonDefaults.buttonColors(
@@ -570,7 +573,10 @@ fun BookReaderScreen(
         ) {
           HorizontalDivider(color = hairline)
           Spacer(Modifier.height(4.dp))
-          if (snapshot.run.id != "orim_guide") {
+          if (snapshot.run.id != "orim_guide" &&
+                snapshot.run.protagonistFate != "FALLEN" &&
+                snapshot.run.endingOutcome != "EARLY_DEATH"
+              ) {
             Button(
               onClick = onContinueSaga,
               colors = ButtonDefaults.buttonColors(

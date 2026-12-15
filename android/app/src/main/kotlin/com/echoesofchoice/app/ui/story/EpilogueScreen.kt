@@ -35,6 +35,7 @@ import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 fun EpilogueScreen(
   snapshot: FullSaveSnapshot,
   finalTurn: TurnRecord?,
+  turnsCount: Int = 0,
   proseSizeSp: Float,
   onReadBook: () -> Unit,
   onExportStory: () -> Unit,
@@ -45,6 +46,11 @@ fun EpilogueScreen(
   BackHandler(onBack = onBackToLibrary)
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.10f)
+  val isEarlyDeath = snapshot.run.endingOutcome == "EARLY_DEATH"
+  val isFallen = snapshot.run.protagonistFate == "FALLEN" || isEarlyDeath
+  val canContinueSaga = snapshot.run.id != "orim_guide" && !isFallen
+  val showExportInTopBar = snapshot.run.id != "orim_guide" && (!isEarlyDeath || turnsCount >= 3)
+  val headerTag = if (isFallen) "AFTERMATH" else "EPILOGUE"
 
   Column(
     modifier = Modifier
@@ -69,13 +75,29 @@ fun EpilogueScreen(
           .clickable(onClick = onBackToLibrary)
           .padding(vertical = 4.dp),
       )
-      Text(
-        text = "The End",
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp,
-        color = palette.accent,
-      )
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (showExportInTopBar) {
+          Text(
+            text = "Export PDF",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.inkMuted,
+            modifier = Modifier
+              .clickable(onClick = onExportStory)
+              .padding(vertical = 4.dp),
+          )
+        }
+        Text(
+          text = headerTag,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Bold,
+          letterSpacing = 1.sp,
+          color = palette.accent,
+        )
+      }
     }
 
     HorizontalDivider(color = hairline)
@@ -102,7 +124,13 @@ fun EpilogueScreen(
             color = palette.ink,
           )
           Text(
-            text = "Played as ${snapshot.character.name}",
+            text = if (isEarlyDeath) {
+              "Played as ${snapshot.character.name} · Fell in Chapter ${snapshot.run.currentAct}"
+            } else if (isFallen) {
+              "Played as ${snapshot.character.name} · Fallen"
+            } else {
+              "Played as ${snapshot.character.name}"
+            },
             fontSize = 13.5.sp,
             color = palette.inkMuted,
           )
@@ -110,7 +138,6 @@ fun EpilogueScreen(
       }
 
       val epilogueBody = snapshot.run.epilogueProse.trim()
-        .ifBlank { finalTurn?.proseText?.trim().orEmpty() }
       if (epilogueBody.isNotBlank()) {
         item {
           Text(
@@ -118,6 +145,17 @@ fun EpilogueScreen(
             style = EchoesType.prose(proseSizeSp),
             color = palette.ink,
           )
+        }
+      } else {
+        val fallbackText = finalTurn?.proseText?.trim().orEmpty()
+        if (fallbackText.isNotBlank()) {
+          item {
+            Text(
+              text = formatInlineItalics(fallbackText),
+              style = EchoesType.prose(proseSizeSp),
+              color = palette.ink,
+            )
+          }
         }
       }
 
@@ -146,8 +184,41 @@ fun EpilogueScreen(
         }
       }
 
+      val castFates = snapshot.run.castFates
       val metNpcs = snapshot.npcs.filter { it.hasMet }
-      if (metNpcs.isNotEmpty()) {
+      if (castFates.isNotEmpty()) {
+        item {
+          HorizontalDivider(color = hairline)
+          Spacer(Modifier.height(16.dp))
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+              text = "CAST",
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 0.8.sp,
+              color = palette.inkMuted,
+            )
+            castFates.forEach { member ->
+              Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                  text = if (member.role.isNotBlank()) "${member.name} · ${member.role}" else member.name,
+                  fontSize = 14.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = palette.ink,
+                )
+                if (member.fate.isNotBlank()) {
+                  Text(
+                    text = member.fate,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp,
+                    color = palette.inkMuted,
+                  )
+                }
+              }
+            }
+          }
+        }
+      } else if (!isEarlyDeath && metNpcs.isNotEmpty()) {
         item {
           HorizontalDivider(color = hairline)
           Spacer(Modifier.height(16.dp))
@@ -189,7 +260,7 @@ fun EpilogueScreen(
         .padding(horizontal = 24.dp, vertical = 14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      if (snapshot.run.id != "orim_guide") {
+      if (canContinueSaga) {
         Box(
           modifier = Modifier
             .fillMaxWidth()
@@ -206,59 +277,109 @@ fun EpilogueScreen(
             color = palette.onAccent,
           )
         }
-      }
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        Box(
-          modifier = Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.cardMuted)
-            .clickable(onClick = onReadBook)
-            .padding(vertical = 12.dp),
-          contentAlignment = Alignment.Center,
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Text(
-            text = "Read Book",
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.ink,
-          )
-        }
-        Box(
-          modifier = Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.cardMuted)
-            .clickable(onClick = onExportStory)
-            .padding(vertical = 12.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = "Export PDF",
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.ink,
-          )
-        }
-        if (onFreshTimeline != null) {
           Box(
             modifier = Modifier
               .weight(1f)
               .clip(RoundedCornerShape(12.dp))
               .background(palette.cardMuted)
-              .clickable(onClick = onFreshTimeline)
+              .clickable(onClick = onReadBook)
               .padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
-              text = "Replay",
+              text = "Read Book",
               fontSize = 13.5.sp,
               fontWeight = FontWeight.SemiBold,
               color = palette.ink,
             )
+          }
+          if (onFreshTimeline != null) {
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.cardMuted)
+                .clickable(onClick = onFreshTimeline)
+                .padding(vertical = 12.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = "Replay",
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.ink,
+              )
+            }
+          }
+        }
+      } else {
+        val primaryLabel = if (onFreshTimeline != null) {
+          if (snapshot.run.startMode.name == "STORY_SHELF") "Replay Book" else "New Story"
+        } else {
+          "Back to Library"
+        }
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.accent)
+            .clickable(onClick = onFreshTimeline ?: onBackToLibrary)
+            .padding(vertical = 14.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = primaryLabel,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.onAccent,
+          )
+        }
+        val showReadStory = !isEarlyDeath || turnsCount >= 2
+        if (showReadStory || onFreshTimeline != null) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            if (showReadStory) {
+              Box(
+                modifier = Modifier
+                  .weight(1f)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(palette.cardMuted)
+                  .clickable(onClick = onReadBook)
+                  .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = if (isEarlyDeath) "Read Story" else "Read Book",
+                  fontSize = 13.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = palette.ink,
+                )
+              }
+            }
+            if (onFreshTimeline != null) {
+              Box(
+                modifier = Modifier
+                  .weight(1f)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(palette.cardMuted)
+                  .clickable(onClick = onBackToLibrary)
+                  .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = "Library",
+                  fontSize = 13.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = palette.ink,
+                )
+              }
+            }
           }
         }
       }

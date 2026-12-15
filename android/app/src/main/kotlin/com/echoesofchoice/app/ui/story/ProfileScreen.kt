@@ -210,7 +210,12 @@ fun ProfileScreen(
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text(meter.label, fontSize = 14.5.sp, color = palette.ink)
+                  val displayLabel = if (meter.label.equals("Condition", ignoreCase = true)) {
+                    "Health"
+                  } else {
+                    meter.label
+                  }
+                  Text(displayLabel, fontSize = 14.5.sp, color = palette.ink)
                   val statusLabel = if (hideNumbers) {
                     when {
                       meter.current <= 0 -> "Critical"
@@ -572,10 +577,11 @@ fun ProfileScreen(
                   HorizontalDivider(color = hairline.copy(alpha = 0.6f))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                  val isCurrentLocation = place.travelEffort.equals("Here now", ignoreCase = true)
                   Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = Alignment.CenterVertically,
                   ) {
                     Text(
                       text = place.name,
@@ -584,15 +590,22 @@ fun ProfileScreen(
                       color = palette.ink,
                       modifier = Modifier.weight(1f),
                     )
-                    if (place.travelEffort.isNotBlank()) {
+                    if (isCurrentLocation) {
                       Text(
                         text = place.travelEffort,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.inkMuted,
-                        modifier = Modifier.padding(top = 2.dp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent,
                       )
                     }
+                  }
+                  if (place.travelEffort.isNotBlank() && !isCurrentLocation) {
+                    Text(
+                      text = place.travelEffort,
+                      fontSize = 12.sp,
+                      fontWeight = FontWeight.Medium,
+                      color = palette.inkMuted,
+                    )
                   }
                   val summaryLine = listOf(place.fixedLandmarks, place.currentState)
                     .filter { it.isNotBlank() }

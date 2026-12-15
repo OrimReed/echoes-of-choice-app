@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.echoesofchoice.app.domain.StakesMode
 import com.echoesofchoice.app.domain.StoryLength
+import com.echoesofchoice.app.ui.theme.DropdownChoice
+import com.echoesofchoice.app.ui.theme.EchoesDropdownField
+import com.echoesofchoice.app.ui.theme.EchoesSegmentedBar
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 
@@ -136,40 +139,27 @@ fun CustomTaleScreen(
     ) {
       when (step) {
         0 -> {
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-              text = "What kind of story are we telling?",
-              style = EchoesType.titleSerif.copy(fontSize = 23.sp, lineHeight = 29.sp),
-              color = palette.ink,
-            )
-            Text(
-              text = "Pitch your idea first, then pick a genre (or leave on Surprise me).",
-              fontSize = 14.sp,
-              lineHeight = 20.sp,
-              color = palette.inkMuted,
-            )
-          }
-
-          HairlineField(
-            label = "What do you have in mind? (${storySpark.length}/600)",
-            value = storySpark,
-            onValueChange = { storySpark = it.take(600) },
-            placeholder = "Pitch a character, a 'what if...', a real-life era, or your own twist on a favorite movie or book...",
-            singleLine = false,
-            minLines = 3,
+          Text(
+            text = "Pitch your story",
+            style = EchoesType.titleSerif.copy(fontSize = 23.sp, lineHeight = 29.sp),
+            color = palette.ink,
           )
 
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-              text = "Genre",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = palette.inkMuted,
-            )
-            ChoiceOptionRow(
-              title = primaryGenre ?: "Surprise me",
-              subtitle = if (primaryGenre == null) "Tap to choose a genre" else "Tap to change",
-              selected = primaryGenre != null,
+          HairlineField(
+            label = null,
+            value = storySpark,
+            onValueChange = { storySpark = it.take(600) },
+            placeholder = "A disgraced healer, a locked-room mystery, or your own 'what if...' twist...",
+            singleLine = false,
+            minLines = 3,
+            trailingHint = "${storySpark.length}/600",
+          )
+
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            HairlineSelectorRow(
+              label = "Genre",
+              value = primaryGenre ?: "Surprise me",
+              highlighted = primaryGenre != null,
               onClick = { pickingGenreSlot = 1 },
             )
             if (primaryGenre == "Custom") {
@@ -181,19 +171,11 @@ fun CustomTaleScreen(
                 singleLine = true,
               )
             }
-          }
 
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-              text = "Blend With (Optional)",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = palette.inkMuted,
-            )
-            ChoiceOptionRow(
-              title = secondaryGenre ?: "None",
-              subtitle = "Mix in a second tone, or pick Surprise me",
-              selected = secondaryGenre != null,
+            HairlineSelectorRow(
+              label = "Second tone",
+              value = secondaryGenre ?: "None",
+              highlighted = secondaryGenre != null,
               onClick = { pickingGenreSlot = 2 },
             )
             if (secondaryGenre == "Custom") {
@@ -244,14 +226,11 @@ fun CustomTaleScreen(
               fontWeight = FontWeight.SemiBold,
               color = palette.inkMuted,
             )
-            listOf("He/Him", "She/Her", "They/Them").forEach { option ->
-              ChoiceOptionRow(
-                title = option,
-                subtitle = null,
-                selected = pronouns == option,
-                onClick = { pronouns = option },
-              )
-            }
+            EchoesSegmentedBar(
+              options = listOf("He/Him" to "He / Him", "She/Her" to "She / Her", "They/Them" to "They / Them"),
+              selected = pronouns,
+              onSelect = { pronouns = it },
+            )
           }
         }
 
@@ -270,59 +249,33 @@ fun CustomTaleScreen(
             )
           }
 
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-              text = "Story Length",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = palette.inkMuted,
-            )
-            ChoiceOptionRow(
-              title = "Short Tale (3 Chapters)",
-              subtitle = "A tighter, faster-moving arc you can finish in one sitting.",
-              selected = storyLength == StoryLength.SHORT,
-              onClick = { storyLength = StoryLength.SHORT },
-            )
-            ChoiceOptionRow(
-              title = "Full Story (5 Chapters)",
-              subtitle = "A complete multi-chapter journey with room to grow.",
-              selected = storyLength == StoryLength.FULL,
-              onClick = { storyLength = StoryLength.FULL },
-            )
-            ChoiceOptionRow(
-              title = "Epic Saga (8 Chapters)",
-              subtitle = "A sweeping, long-form chronicle for deep rivalries and slow-burn arcs.",
-              selected = storyLength == StoryLength.EPIC,
-              onClick = { storyLength = StoryLength.EPIC },
-            )
-          }
+          val lengthOptions = listOf(
+            DropdownChoice(StoryLength.SHORT, "Short Tale (3 Chapters)", "A tighter, faster-moving arc you can finish in one sitting."),
+            DropdownChoice(StoryLength.FULL, "Full Story (5 Chapters)", "A complete multi-chapter journey with room to grow."),
+            DropdownChoice(StoryLength.EPIC, "Epic Saga (8 Chapters)", "A sweeping, long-form chronicle for deep rivalries and slow-burn arcs."),
+          )
+          val selectedLength = lengthOptions.first { it.value == storyLength }
+          EchoesDropdownField(
+            label = "Story Length",
+            selectedLabel = selectedLength.label,
+            helperText = selectedLength.subtitle,
+            options = lengthOptions,
+            onSelect = { storyLength = it },
+          )
 
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-              text = "Difficulty",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = palette.inkMuted,
-            )
-            ChoiceOptionRow(
-              title = "Forgiving",
-              subtitle = "Gentle odds—focus on story, dialogue, and exploration.",
-              selected = stakesMode == StakesMode.CASUAL,
-              onClick = { stakesMode = StakesMode.CASUAL },
-            )
-            ChoiceOptionRow(
-              title = "Balanced",
-              subtitle = "Fair risks where your choices and skills shape the outcome.",
-              selected = stakesMode == StakesMode.STANDARD,
-              onClick = { stakesMode = StakesMode.STANDARD },
-            )
-            ChoiceOptionRow(
-              title = "High Stakes",
-              subtitle = "Tougher odds—mistakes stick and can turn fatal.",
-              selected = stakesMode == StakesMode.UNFORGIVING,
-              onClick = { stakesMode = StakesMode.UNFORGIVING },
-            )
-          }
+          val stakesOptions = listOf(
+            DropdownChoice(StakesMode.CASUAL, "Forgiving", "Gentle odds—focus on story, dialogue, and exploration."),
+            DropdownChoice(StakesMode.STANDARD, "Balanced", "Fair risks where your choices and skills shape the outcome."),
+            DropdownChoice(StakesMode.UNFORGIVING, "High Stakes", "Tougher odds—mistakes stick and can turn fatal."),
+          )
+          val selectedStakes = stakesOptions.first { it.value == stakesMode }
+          EchoesDropdownField(
+            label = "Difficulty",
+            selectedLabel = selectedStakes.label,
+            helperText = selectedStakes.subtitle,
+            options = stakesOptions,
+            onSelect = { stakesMode = it },
+          )
         }
       }
 
@@ -481,24 +434,75 @@ private fun ChoiceOptionRow(
 }
 
 @Composable
-private fun HairlineField(
+private fun HairlineSelectorRow(
   label: String,
+  value: String,
+  highlighted: Boolean,
+  onClick: () -> Unit,
+) {
+  val palette = LocalEchoesPalette.current
+  val hairline = palette.ink.copy(alpha = 0.14f)
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clickable(onClick = onClick),
+  ) {
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 14.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = label,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        color = palette.inkMuted,
+      )
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = value,
+          fontSize = 15.sp,
+          fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+          color = if (highlighted) palette.accent else palette.ink,
+        )
+        Text(
+          text = "›",
+          fontSize = 17.sp,
+          color = palette.inkMuted,
+        )
+      }
+    }
+    HorizontalDivider(color = hairline)
+  }
+}
+
+@Composable
+private fun HairlineField(
+  label: String?,
   value: String,
   onValueChange: (String) -> Unit,
   placeholder: String,
   singleLine: Boolean,
   minLines: Int = 1,
+  trailingHint: String? = null,
 ) {
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.14f)
 
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(
-      text = label,
-      fontSize = 13.sp,
-      fontWeight = FontWeight.SemiBold,
-      color = palette.inkMuted,
-    )
+    if (!label.isNullOrBlank()) {
+      Text(
+        text = label,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = palette.inkMuted,
+      )
+    }
     BasicTextField(
       value = value,
       onValueChange = onValueChange,
@@ -522,5 +526,17 @@ private fun HairlineField(
         .padding(vertical = 8.dp),
     )
     HorizontalDivider(color = hairline)
+    if (!trailingHint.isNullOrBlank()) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+      ) {
+        Text(
+          text = trailingHint,
+          fontSize = 11.5.sp,
+          color = palette.inkMuted.copy(alpha = 0.7f),
+        )
+      }
+    }
   }
 }

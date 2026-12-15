@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.sp
 import com.echoesofchoice.app.data.FeaturedBookSummary
 import com.echoesofchoice.app.domain.StakesMode
 import com.echoesofchoice.app.domain.StoryLength
+import com.echoesofchoice.app.ui.theme.DropdownChoice
+import com.echoesofchoice.app.ui.theme.EchoesDropdownField
+import com.echoesofchoice.app.ui.theme.EchoesSegmentedBar
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 
@@ -137,14 +140,11 @@ fun IdentitySetupScreen(
 
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Pronouns", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.inkMuted)
-        listOf("He/Him", "She/Her", "They/Them").forEach { option ->
-          IdentitySelectRow(
-            title = option,
-            subtitle = null,
-            selected = pronouns == option,
-            onClick = { pronouns = option },
-          )
-        }
+        EchoesSegmentedBar(
+          options = listOf("He/Him" to "He / Him", "She/Her" to "She / Her", "They/Them" to "They / Them"),
+          selected = pronouns,
+          onSelect = { pronouns = it },
+        )
       }
 
       if (template.id == "the_second_invitation") {
@@ -165,49 +165,33 @@ fun IdentitySetupScreen(
         }
       }
 
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Story Length", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.inkMuted)
-        IdentitySelectRow(
-          title = "Short Tale (3 Chapters)",
-          subtitle = "A tighter, faster-moving arc you can finish in one sitting.",
-          selected = length == StoryLength.SHORT,
-          onClick = { length = StoryLength.SHORT },
-        )
-        IdentitySelectRow(
-          title = "Full Story (5 Chapters)",
-          subtitle = "A complete multi-chapter journey with room for deeper bonds.",
-          selected = length == StoryLength.FULL,
-          onClick = { length = StoryLength.FULL },
-        )
-        IdentitySelectRow(
-          title = "Epic Saga (8 Chapters)",
-          subtitle = "A sweeping, long-form chronicle with room for slow-burn intrigue.",
-          selected = length == StoryLength.EPIC,
-          onClick = { length = StoryLength.EPIC },
-        )
-      }
+      val lengthOptions = listOf(
+        DropdownChoice(StoryLength.SHORT, "Short Tale (3 Chapters)", "A tighter, faster-moving arc you can finish in one sitting."),
+        DropdownChoice(StoryLength.FULL, "Full Story (5 Chapters)", "A complete multi-chapter journey with room for deeper bonds."),
+        DropdownChoice(StoryLength.EPIC, "Epic Saga (8 Chapters)", "A sweeping, long-form chronicle with room for slow-burn intrigue."),
+      )
+      val selectedLength = lengthOptions.first { it.value == length }
+      EchoesDropdownField(
+        label = "Story Length",
+        selectedLabel = selectedLength.label,
+        helperText = selectedLength.subtitle,
+        options = lengthOptions,
+        onSelect = { length = it },
+      )
 
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Difficulty", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.inkMuted)
-        IdentitySelectRow(
-          title = "Casual",
-          subtitle = "Forgiving odds—focus on story and roleplay.",
-          selected = stakes == StakesMode.CASUAL,
-          onClick = { stakes = StakesMode.CASUAL },
-        )
-        IdentitySelectRow(
-          title = "Standard",
-          subtitle = "Balanced risks where your skills and choices really matter.",
-          selected = stakes == StakesMode.STANDARD,
-          onClick = { stakes = StakesMode.STANDARD },
-        )
-        IdentitySelectRow(
-          title = "Hardcore",
-          subtitle = "Tougher odds and sharper consequences for mistakes.",
-          selected = stakes == StakesMode.UNFORGIVING,
-          onClick = { stakes = StakesMode.UNFORGIVING },
-        )
-      }
+      val stakesOptions = listOf(
+        DropdownChoice(StakesMode.CASUAL, "Casual", "Forgiving odds—focus on story and roleplay."),
+        DropdownChoice(StakesMode.STANDARD, "Standard", "Balanced risks where your skills and choices really matter."),
+        DropdownChoice(StakesMode.UNFORGIVING, "Hardcore", "Tougher odds and sharper consequences for mistakes."),
+      )
+      val selectedStakes = stakesOptions.first { it.value == stakes }
+      EchoesDropdownField(
+        label = "Difficulty",
+        selectedLabel = selectedStakes.label,
+        helperText = selectedStakes.subtitle,
+        options = stakesOptions,
+        onSelect = { stakes = it },
+      )
     }
 
     Box(

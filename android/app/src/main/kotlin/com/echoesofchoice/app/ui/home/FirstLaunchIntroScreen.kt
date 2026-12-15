@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -41,9 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,8 +88,6 @@ fun FirstLaunchIntroScreen(
 
   var selectedAgeTier by remember { mutableStateOf(initialAgeTier.ifBlank { "ADULT_18_PLUS" }) }
   val selectedGenres = remember { mutableStateListOf<String>().apply { addAll(initialGenres) } }
-  var playerName by remember { mutableStateOf(initialName) }
-  var pronouns by remember { mutableStateOf(initialPronouns.ifBlank { "They/Them" }) }
 
   val alphaAnim = remember { Animatable(0f) }
   val scaleAnim = remember { Animatable(0.96f) }
@@ -312,7 +307,7 @@ fun FirstLaunchIntroScreen(
                 color = palette.ink,
               )
               Text(
-                text = "Pick 2 or 3 favorites to bring matching books to the front.",
+                text = "Pick up to 3.",
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = palette.inkMuted,
@@ -320,8 +315,8 @@ fun FirstLaunchIntroScreen(
             }
 
             FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               ONBOARDING_GENRES.forEach { genre ->
                 val isSelected = selectedGenres.contains(genre)
@@ -337,11 +332,11 @@ fun FirstLaunchIntroScreen(
                     .clickable {
                       if (isSelected) {
                         selectedGenres.remove(genre)
-                      } else if (selectedGenres.size < 4) {
+                      } else if (selectedGenres.size < 3) {
                         selectedGenres.add(genre)
                       }
                     }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
                 ) {
                   Text(
                     text = genre,
@@ -349,61 +344,6 @@ fun FirstLaunchIntroScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = if (isSelected) palette.onAccent else palette.ink,
                   )
-                }
-              }
-            }
-
-            HorizontalDivider(color = hairline)
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-              Text(
-                text = "DEFAULT PROTAGONIST (OPTIONAL)",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.9.sp,
-                color = palette.inkMuted,
-              )
-              Column {
-                BasicTextField(
-                  value = playerName,
-                  onValueChange = { if (it.length <= 40) playerName = it },
-                  singleLine = true,
-                  textStyle = TextStyle(fontSize = 15.5.sp, color = palette.ink),
-                  cursorBrush = SolidColor(palette.accent),
-                  decorationBox = { inner ->
-                    if (playerName.isEmpty()) {
-                      Text(
-                        text = "Your preferred name (or leave blank)",
-                        fontSize = 15.sp,
-                        color = palette.inkMuted.copy(alpha = 0.6f),
-                      )
-                    }
-                    inner()
-                  },
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                )
-                HorizontalDivider(color = hairline)
-              }
-
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("He/Him", "She/Her", "They/Them").forEach { option ->
-                  val sel = pronouns == option
-                  Box(
-                    modifier = Modifier
-                      .clip(RoundedCornerShape(8.dp))
-                      .background(if (sel) palette.accent else palette.cardMuted)
-                      .clickable { pronouns = option }
-                      .padding(horizontal = 12.dp, vertical = 8.dp),
-                  ) {
-                    Text(
-                      text = option,
-                      fontSize = 12.5.sp,
-                      fontWeight = FontWeight.SemiBold,
-                      color = if (sel) palette.onAccent else palette.ink,
-                    )
-                  }
                 }
               }
             }
@@ -424,8 +364,8 @@ fun FirstLaunchIntroScreen(
                   onComplete(
                     selectedAgeTier,
                     selectedGenres.toList(),
-                    playerName,
-                    pronouns,
+                    initialName,
+                    initialPronouns,
                     true,
                   )
                 }
@@ -450,8 +390,8 @@ fun FirstLaunchIntroScreen(
                   onComplete(
                     selectedAgeTier,
                     selectedGenres.toList(),
-                    playerName,
-                    pronouns,
+                    initialName,
+                    initialPronouns,
                     false,
                   )
                 }

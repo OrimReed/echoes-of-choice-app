@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -129,6 +130,14 @@ fun StoryCoverScreen(
         color = palette.ink,
       )
 
+      val possibilities = template.possiblePaths.filter { it.isNotBlank() }
+      if (possibilities.isNotEmpty()) {
+        StoryPossibilitiesSection(
+          possibilities = possibilities,
+          hairline = palette.ink.copy(alpha = 0.08f),
+        )
+      }
+
       val scaleLine = when (template.defaultStoryLength) {
         com.echoesofchoice.app.domain.StoryLength.SHORT -> "Short Tale · 3 Chapters"
         com.echoesofchoice.app.domain.StoryLength.FULL -> "Full Story · 5 Chapters"
@@ -160,6 +169,43 @@ fun StoryCoverScreen(
           fontSize = 15.5.sp,
           fontWeight = FontWeight.SemiBold,
           color = palette.card,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+internal fun StoryPossibilitiesSection(
+  possibilities: List<String>,
+  hairline: Color,
+) {
+  val palette = LocalEchoesPalette.current
+  HorizontalDivider(color = hairline)
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(
+      text = "An interactive story where your choices—and your own words—control what happens.",
+      fontSize = 13.5.sp,
+      lineHeight = 19.sp,
+      fontStyle = FontStyle.Italic,
+      color = palette.inkMuted,
+    )
+    possibilities.forEach { item ->
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+      ) {
+        Text(
+          text = "•",
+          fontSize = 15.sp,
+          fontWeight = FontWeight.Bold,
+          color = palette.accent,
+        )
+        Text(
+          text = item,
+          fontSize = 14.5.sp,
+          lineHeight = 20.5.sp,
+          color = palette.ink,
         )
       }
     }

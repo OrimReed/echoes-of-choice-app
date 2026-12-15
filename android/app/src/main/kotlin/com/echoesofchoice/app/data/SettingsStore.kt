@@ -113,6 +113,21 @@ class SettingsStore(private val context: Context) {
     prefs.edit().putString("last_user_id", userId).apply()
   }
 
+  fun getInkwellBadge(userId: String): String {
+    if (userId.isBlank()) return ""
+    val savedUid = prefs.getString("inkwell_badge_uid", "") ?: ""
+    if (savedUid != userId) return ""
+    return prefs.getString("inkwell_badge_label", "") ?: ""
+  }
+
+  fun saveInkwellBadge(userId: String, badgeLabel: String) {
+    if (userId.isBlank()) return
+    prefs.edit()
+      .putString("inkwell_badge_uid", userId)
+      .putString("inkwell_badge_label", badgeLabel.trim())
+      .apply()
+  }
+
   fun clearUserScopedData() {
     prefs.edit()
       .remove("last_player_name")
@@ -122,6 +137,8 @@ class SettingsStore(private val context: Context) {
       .remove("age_tier")
       .remove("preferred_genres")
       .remove("onboarding_completed")
+      .remove("inkwell_badge_uid")
+      .remove("inkwell_badge_label")
       .apply()
   }
 }

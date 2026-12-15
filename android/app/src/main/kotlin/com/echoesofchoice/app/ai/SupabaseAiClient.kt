@@ -66,14 +66,18 @@ data class DevFeedbackItem(
 data class DevKeyStatus(
   val id: Int,
   val tier: String,
+  val provider: String = "GEMINI",
   val isHealthy: Boolean,
   val failures: Int,
   val successes: Int,
+  val lastErrorReason: String = "",
 )
 
 data class DevTesterItem(
   val email: String,
   val badgeLabel: String,
+  val lastActiveAt: String? = null,
+  val turns24h: Int = 0,
 )
 
 data class DevBookStat(
@@ -103,13 +107,23 @@ data class DevAppConfig(
 data class DevDashboardData(
   val activeUsersToday: Int = 0,
   val activeUsers7d: Int = 0,
+  val returningUsers7d: Int = 0,
   val totalUsers: Int = 0,
+  val freeUsers: Int = 0,
+  val betaUsers: Int = 0,
+  val paidUsers: Int = 0,
   val turnsToday: Int = 0,
   val turns7d: Int = 0,
   val customToday: Int = 0,
+  val custom7d: Int = 0,
+  val estimatedSpendTodayUsd: Double = 0.0,
+  val estimatedSpend7dUsd: Double = 0.0,
   val totalStories: Int = 0,
   val reachedCh2: Int = 0,
   val completedStories: Int = 0,
+  val featuredStoriesCount: Int = 0,
+  val customStoriesCount: Int = 0,
+  val wildcardStoriesCount: Int = 0,
   val totalKeys: Int = 0,
   val healthyKeys: Int = 0,
   val topBooks: List<DevBookStat> = emptyList(),
@@ -142,6 +156,7 @@ sealed class ServerTurnEvent {
     val isOfflineOrNetwork: Boolean,
     val isAuthExpired: Boolean = false,
     val isQuotaExceeded: Boolean = false,
+    val retryAfterMinutes: Int = 0,
   ) : ServerTurnEvent()
 }
 
@@ -320,6 +335,7 @@ class SupabaseAiClient(
     userJwt: String,
     actionText: String,
     playerName: String,
+    previousProse: String = "",
     onRefreshToken: (suspend () -> String?)? = null,
   ): String? = withContext(Dispatchers.IO) {
     if (!SupabaseConfig.isConfigured || userJwt.isBlank()) return@withContext null
@@ -327,6 +343,7 @@ class SupabaseAiClient(
       put("action", "guide_turn")
       put("actionText", actionText)
       put("playerName", playerName)
+      if (previousProse.isNotBlank()) put("previousProse", previousProse.takeLast(800))
     }
     fun buildReq(token: String) = Request.Builder()
       .url("${SupabaseConfig.SUPABASE_URL}/functions/v1/story-turn")
@@ -582,12 +599,20 @@ class SupabaseAiClient(
         if (!resp.isSuccessful) {
           val rawErr = resp.body?.string().orEmpty()
           val (msg, isNet, isAuth) = classifyHttpError(resp.code, rawErr)
+          val retryMins = if (resp.code == 429) {
+            runCatching {
+              JSONObject(rawErr).optJSONObject("inkwell")?.optInt("retryAfterMinutes", 0) ?: 0
+            }.getOrDefault(0)
+          } else {
+            0
+          }
           emit(
             ServerTurnEvent.Error(
               message = msg,
               isOfflineOrNetwork = isNet,
               isAuthExpired = isAuth,
               isQuotaExceeded = resp.code == 429,
+              retryAfterMinutes = retryMins,
             ),
           )
           return@flow
@@ -845,13 +870,23 @@ class SupabaseAiClient(
     val data = DevDashboardData(
       activeUsersToday = m.optInt("activeUsersToday", 0),
       activeUsers7d = m.optInt("activeUsers7d", 0),
+      returningUsers7d = m.optInt("returningUsers7d", 0),
       totalUsers = m.optInt("totalUsers", 0),
+      freeUsers = m.optInt("freeUsers", 0),
+      betaUsers = m.optInt("betaUsers", 0),
+      paidUsers = m.optInt("paidUsers", 0),
       turnsToday = m.optInt("turnsToday", 0),
       turns7d = m.optInt("turns7d", 0),
       customToday = m.optInt("customToday", 0),
+      custom7d = m.optInt("custom7d", 0),
+      estimatedSpendTodayUsd = m.optDouble("estimatedSpendTodayUsd", 0.0),
+      estimatedSpend7dUsd = m.optDouble("estimatedSpend7dUsd", 0.0),
       totalStories = m.optInt("totalStories", 0),
       reachedCh2 = m.optInt("reachedCh2", 0),
       completedStories = m.optInt("completedStories", 0),
+      featuredStoriesCount = m.optInt("featuredStoriesCount", 0),
+      customStoriesCount = m.optInt("customStoriesCount", 0),
+      wildcardStoriesCount = m.optInt("wildcardStoriesCount", 0),
       totalKeys = m.optInt("totalKeys", 0),
       healthyKeys = m.optInt("healthyKeys", 0),
       topBooks = buildList {
@@ -872,7 +907,17 @@ class SupabaseAiClient(
       keys = buildList {
         for (i in 0 until keysArr.length()) {
           val o = keysArr.optJSONObject(i) ?: continue
-          add(DevKeyStatus(o.optInt("id"), o.optString("tier"), o.optBoolean("isHealthy"), o.optInt("failures"), o.optInt("successes")))
+          add(
+            DevKeyStatus(
+              id = o.optInt("id"),
+              tier = o.optString("tier"),
+              provider = o.optString("provider", "GEMINI"),
+              isHealthy = o.optBoolean("isHealthy"),
+              failures = o.optInt("failures"),
+              successes = o.optInt("successes"),
+              lastErrorReason = o.optString("lastErrorReason", ""),
+            ),
+          )
         }
       },
       crashes = buildList {
@@ -914,7 +959,14 @@ class SupabaseAiClient(
       testers = buildList {
         for (i in 0 until testersArr.length()) {
           val o = testersArr.optJSONObject(i) ?: continue
-          add(DevTesterItem(o.optString("email"), o.optString("badge_label")))
+          add(
+            DevTesterItem(
+              email = o.optString("email"),
+              badgeLabel = o.optString("badge_label"),
+              lastActiveAt = o.optString("last_active_at").takeIf { it.isNotBlank() && it != "null" },
+              turns24h = o.optInt("turns_24h", 0),
+            ),
+          )
         }
       },
       appConfig = DevAppConfig(
