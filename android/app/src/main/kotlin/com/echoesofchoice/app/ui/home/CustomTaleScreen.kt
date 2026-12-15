@@ -73,9 +73,25 @@ fun CustomTaleScreen(
   var stakesMode by remember { mutableStateOf(StakesMode.STANDARD) }
   var primaryGenre by remember { mutableStateOf<String?>(null) }
   var secondaryGenre by remember { mutableStateOf<String?>(null) }
+  var tertiaryGenre by remember { mutableStateOf<String?>(null) }
+  var showSubgenre1 by remember { mutableStateOf(false) }
+  var showSubgenre2 by remember { mutableStateOf(false) }
   var customPrimaryGenre by remember { mutableStateOf("") }
   var customSecondaryGenre by remember { mutableStateOf("") }
+  var customTertiaryGenre by remember { mutableStateOf("") }
   var pickingGenreSlot by remember { mutableStateOf<Int?>(null) }
+  var selectedSetting by remember { mutableStateOf<String?>(null) }
+  var customSetting by remember { mutableStateOf("") }
+  var pickingSetting by remember { mutableStateOf(false) }
+
+  val settingPresets = listOf(
+    "West Africa / Nigeria",
+    "East Asia",
+    "Europe",
+    "Middle East",
+    "Americas",
+    "Original World",
+  )
 
   fun goBack() {
     if (step > 0) step -= 1 else onBack()
@@ -149,13 +165,13 @@ fun CustomTaleScreen(
             label = null,
             value = storySpark,
             onValueChange = { storySpark = it.take(600) },
-            placeholder = "A disgraced healer, a locked-room mystery, or your own 'what if...' twist...",
+            placeholder = "A Lagos doctor in Harmattan, a locked-room mystery, or your own 'what if...' twist...",
             singleLine = false,
             minLines = 3,
             trailingHint = "${storySpark.length}/600",
           )
 
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HairlineSelectorRow(
               label = "Genre",
               value = primaryGenre ?: "Surprise me",
@@ -172,18 +188,90 @@ fun CustomTaleScreen(
               )
             }
 
+            if (showSubgenre1) {
+              HairlineSelectorRow(
+                label = "Subgenre",
+                value = secondaryGenre ?: "None",
+                highlighted = secondaryGenre != null,
+                onClick = { pickingGenreSlot = 2 },
+                onRemove = {
+                  secondaryGenre = tertiaryGenre
+                  customSecondaryGenre = customTertiaryGenre
+                  tertiaryGenre = null
+                  customTertiaryGenre = ""
+                  if (showSubgenre2) {
+                    showSubgenre2 = false
+                  } else {
+                    showSubgenre1 = false
+                  }
+                },
+              )
+              if (secondaryGenre == "Custom") {
+                HairlineField(
+                  label = "Custom Subgenre",
+                  value = customSecondaryGenre,
+                  onValueChange = { customSecondaryGenre = it },
+                  placeholder = "e.g., Political Intrigue, Cozy Comedy...",
+                  singleLine = true,
+                )
+              }
+            }
+
+            if (showSubgenre2) {
+              HairlineSelectorRow(
+                label = "Subgenre 2",
+                value = tertiaryGenre ?: "None",
+                highlighted = tertiaryGenre != null,
+                onClick = { pickingGenreSlot = 3 },
+                onRemove = {
+                  tertiaryGenre = null
+                  customTertiaryGenre = ""
+                  showSubgenre2 = false
+                },
+              )
+              if (tertiaryGenre == "Custom") {
+                HairlineField(
+                  label = "Custom Subgenre 2",
+                  value = customTertiaryGenre,
+                  onValueChange = { customTertiaryGenre = it },
+                  placeholder = "e.g., Mystery, Survival...",
+                  singleLine = true,
+                )
+              }
+            }
+
+            if (!showSubgenre1 || !showSubgenre2) {
+              Text(
+                text = "+ Add subgenre",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.inkMuted,
+                modifier = Modifier
+                  .clickable {
+                    if (!showSubgenre1) {
+                      showSubgenre1 = true
+                      pickingGenreSlot = 2
+                    } else if (!showSubgenre2) {
+                      showSubgenre2 = true
+                      pickingGenreSlot = 3
+                    }
+                  }
+                  .padding(vertical = 6.dp),
+              )
+            }
+
             HairlineSelectorRow(
-              label = "Second tone",
-              value = secondaryGenre ?: "None",
-              highlighted = secondaryGenre != null,
-              onClick = { pickingGenreSlot = 2 },
+              label = "Setting",
+              value = selectedSetting ?: "Anywhere",
+              highlighted = selectedSetting != null,
+              onClick = { pickingSetting = true },
             )
-            if (secondaryGenre == "Custom") {
+            if (selectedSetting == "Custom") {
               HairlineField(
-                label = "Custom Blend",
-                value = customSecondaryGenre,
-                onValueChange = { customSecondaryGenre = it },
-                placeholder = "e.g., Political Intrigue, Cozy Comedy...",
+                label = "Place & Season",
+                value = customSetting,
+                onValueChange = { customSetting = it.take(80) },
+                placeholder = "e.g., Lagos in Harmattan, 1920s Cairo...",
                 singleLine = true,
               )
             }
@@ -301,8 +389,25 @@ fun CustomTaleScreen(
               "Surprise me" -> availableGenres.filterNot { it == resolvedPrimary }.random()
               else -> secondaryGenre
             }
-            val chosen = listOfNotNull(resolvedPrimary, resolvedSecondary).distinct()
-            onStart(playerName, pronouns, storySpark.trim(), chosen, storyLength, stakesMode)
+            val resolvedTertiary = when (tertiaryGenre) {
+              "Custom" -> customTertiaryGenre.trim().takeIf { it.isNotBlank() }
+              "Surprise me" -> availableGenres.filterNot { it == resolvedPrimary || it == resolvedSecondary }.random()
+              else -> tertiaryGenre
+            }
+            val chosen = listOfNotNull(resolvedPrimary, resolvedSecondary, resolvedTertiary).distinct()
+            val resolvedSetting = when (selectedSetting) {
+              "Custom" -> customSetting.trim().takeIf { it.isNotBlank() }
+              else -> selectedSetting
+            }
+            val finalSpark = buildString {
+              if (!resolvedSetting.isNullOrBlank()) {
+                append("Setting: ")
+                append(resolvedSetting)
+                append(". ")
+              }
+              append(storySpark.trim())
+            }.trim()
+            onStart(playerName, pronouns, finalSpark, chosen, storyLength, stakesMode)
           }
         },
         shape = RoundedCornerShape(14.dp),
@@ -338,36 +443,53 @@ fun CustomTaleScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
-          text = if (slot == 1) "Choose Genre" else "Blend With",
+          text = when (slot) {
+            1 -> "Choose Genre"
+            2 -> "Choose Subgenre"
+            else -> "Choose Subgenre 2"
+          },
           style = EchoesType.titleSerif.copy(fontSize = 20.sp),
           color = palette.ink,
         )
+        val currentSlotValue = when (slot) {
+          1 -> primaryGenre
+          2 -> secondaryGenre
+          else -> tertiaryGenre
+        }
         ChoiceOptionRow(
           title = if (slot == 1) "Surprise me" else "None",
           subtitle = null,
-          selected = if (slot == 1) primaryGenre == null else secondaryGenre == null,
+          selected = currentSlotValue == null,
           onClick = {
-            if (slot == 1) primaryGenre = null else secondaryGenre = null
+            when (slot) {
+              1 -> primaryGenre = null
+              2 -> secondaryGenre = null
+              else -> tertiaryGenre = null
+            }
             pickingGenreSlot = null
           },
         )
-        if (slot == 2) {
+        if (slot > 1) {
           ChoiceOptionRow(
             title = "Surprise me",
-            subtitle = "Pair with a random second tone",
-            selected = secondaryGenre == "Surprise me",
+            subtitle = "Pair with a random subgenre",
+            selected = currentSlotValue == "Surprise me",
             onClick = {
-              secondaryGenre = "Surprise me"
+              if (slot == 2) secondaryGenre = "Surprise me" else tertiaryGenre = "Surprise me"
               pickingGenreSlot = null
             },
           )
         }
         ChoiceOptionRow(
           title = "Custom",
-          subtitle = "Type any genre or setting you want",
-          selected = if (slot == 1) primaryGenre == "Custom" else secondaryGenre == "Custom",
+          subtitle = "Type any genre you want",
+          selected = currentSlotValue == "Custom",
           onClick = {
-            if (slot == 1) primaryGenre = "Custom" else secondaryGenre = "Custom"
+            when (slot) {
+              1 -> primaryGenre = "Custom"
+              2 -> secondaryGenre = "Custom"
+              else -> tertiaryGenre = "Custom"
+            }
             pickingGenreSlot = null
           },
         )
@@ -375,15 +497,73 @@ fun CustomTaleScreen(
           ChoiceOptionRow(
             title = g,
             subtitle = null,
-            selected = if (slot == 1) primaryGenre == g else secondaryGenre == g,
+            selected = currentSlotValue == g,
             onClick = {
-              if (slot == 1) {
-                primaryGenre = g
-                if (secondaryGenre == g) secondaryGenre = null
-              } else {
-                secondaryGenre = g
+              when (slot) {
+                1 -> {
+                  primaryGenre = g
+                  if (secondaryGenre == g) secondaryGenre = null
+                  if (tertiaryGenre == g) tertiaryGenre = null
+                }
+                2 -> {
+                  secondaryGenre = g
+                  if (tertiaryGenre == g) tertiaryGenre = null
+                }
+                else -> tertiaryGenre = g
               }
               pickingGenreSlot = null
+            },
+          )
+        }
+        Spacer(Modifier.height(12.dp))
+      }
+    }
+  }
+
+  if (pickingSetting) {
+    ModalBottomSheet(
+      onDismissRequest = { pickingSetting = false },
+      containerColor = palette.card,
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 24.dp, vertical = 12.dp)
+          .navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          text = "Choose Setting",
+          style = EchoesType.titleSerif.copy(fontSize = 20.sp),
+          color = palette.ink,
+        )
+        ChoiceOptionRow(
+          title = "Anywhere",
+          subtitle = "Let the story pitch decide",
+          selected = selectedSetting == null,
+          onClick = {
+            selectedSetting = null
+            pickingSetting = false
+          },
+        )
+        ChoiceOptionRow(
+          title = "Custom",
+          subtitle = "Type a city, country, or season (e.g., Lagos in Harmattan)",
+          selected = selectedSetting == "Custom",
+          onClick = {
+            selectedSetting = "Custom"
+            pickingSetting = false
+          },
+        )
+        settingPresets.forEach { s ->
+          ChoiceOptionRow(
+            title = s,
+            subtitle = null,
+            selected = selectedSetting == s,
+            onClick = {
+              selectedSetting = s
+              pickingSetting = false
             },
           )
         }
@@ -439,6 +619,7 @@ private fun HairlineSelectorRow(
   value: String,
   highlighted: Boolean,
   onClick: () -> Unit,
+  onRemove: (() -> Unit)? = null,
 ) {
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.14f)
@@ -461,7 +642,7 @@ private fun HairlineSelectorRow(
         color = palette.inkMuted,
       )
       Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
@@ -470,11 +651,22 @@ private fun HairlineSelectorRow(
           fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
           color = if (highlighted) palette.accent else palette.ink,
         )
-        Text(
-          text = "›",
-          fontSize = 17.sp,
-          color = palette.inkMuted,
-        )
+        if (onRemove != null) {
+          Text(
+            text = "×",
+            fontSize = 17.sp,
+            color = palette.inkMuted,
+            modifier = Modifier
+              .clickable(onClick = onRemove)
+              .padding(horizontal = 4.dp),
+          )
+        } else {
+          Text(
+            text = "›",
+            fontSize = 17.sp,
+            color = palette.inkMuted,
+          )
+        }
       }
     }
     HorizontalDivider(color = hairline)

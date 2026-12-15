@@ -326,24 +326,17 @@ fun HomeScreen(
             .padding(horizontal = 24.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = if (current != null) "NOW READING · CH. ${current.run.currentAct}" else "YOUR LIBRARY",
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Bold,
-              letterSpacing = 0.9.sp,
-              color = palette.accent,
-            )
-            if (current != null) {
+          if (current != null) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.End,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
               Text(
                 text = if (activeRuns.size > 1) "Switch (${activeRuns.size}) ▾" else "Manage",
                 fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.accent,
+                fontWeight = FontWeight.Medium,
+                color = palette.inkMuted,
                 modifier = Modifier
                   .clickable {
                     capNotice = false
@@ -370,7 +363,7 @@ fun HomeScreen(
               )
               val chLabel = current.run.chapterTitle.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
               Text(
-                text = "As ${current.character.name}$chLabel",
+                text = "As ${current.character.name} · Ch. ${current.run.currentAct}$chLabel",
                 fontSize = 13.5.sp,
                 color = palette.inkMuted,
                 maxLines = 1,
@@ -423,18 +416,17 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "FEATURED STORIES",
-              fontSize = 11.5.sp,
-              fontWeight = FontWeight.Bold,
-              letterSpacing = 0.9.sp,
+              text = "Featured",
+              fontSize = 13.sp,
+              fontWeight = FontWeight.SemiBold,
               color = palette.inkMuted,
             )
             if (featuredBooks.isNotEmpty()) {
               Text(
                 text = "Browse All (${featuredBooks.size}) ›",
                 fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.accent,
+                fontWeight = FontWeight.Medium,
+                color = palette.inkMuted,
                 modifier = Modifier.clickable(onClick = onOpenFeaturedCatalog),
               )
             }
@@ -504,13 +496,13 @@ fun HomeScreen(
                       overflow = TextOverflow.Ellipsis,
                       modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (isReadingThis || isPreferredMatch(story)) {
+                    if (isReadingThis) {
                       Spacer(Modifier.width(8.dp))
                       Text(
-                        text = if (isReadingThis) "Reading" else "For you",
+                        text = "Reading",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isReadingThis) Color(0xFFFBF8F3).copy(alpha = 0.78f) else com.echoesofchoice.app.ui.theme.CoverPillTint,
+                        color = Color(0xFFFBF8F3).copy(alpha = 0.78f),
                       )
                     }
                   }
@@ -533,16 +525,10 @@ fun HomeScreen(
                       fontSize = 12.sp,
                       lineHeight = 16.5.sp,
                       color = Color(0xFFEFECE6).copy(alpha = 0.86f),
-                      maxLines = 4,
+                      maxLines = 5,
                       overflow = TextOverflow.Ellipsis,
                     )
                   }
-                  Text(
-                    text = "Open cover ›",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFFBF8F3).copy(alpha = 0.76f),
-                  )
                 }
               }
             }
@@ -551,84 +537,69 @@ fun HomeScreen(
         }
       }
 
-      // 2. Start Fresh (Compact 2-Button Strip)
+      // 2. Start Fresh (Calm 2-Card Strip, no redundant header)
       item {
-        Column(
-          modifier = Modifier.padding(horizontal = 24.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Text(
-            text = "START FRESH",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.9.sp,
-            color = palette.inkMuted,
-          )
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          Column(
+            modifier = Modifier
+              .weight(1f)
+              .clip(RoundedCornerShape(12.dp))
+              .background(palette.card)
+              .border(1.dp, hairline, RoundedCornerShape(12.dp))
+              .clickable { guardNewStory(onOpenCustomTale) }
+              .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
           ) {
-            Column(
-              modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.card)
-                .border(1.dp, hairline, RoundedCornerShape(12.dp))
-                .clickable { guardNewStory(onOpenCustomTale) }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-              Text(
-                text = "✎ Custom Story",
-                style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              Text(
-                text = "Pitch your own world",
-                fontSize = 12.sp,
-                color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
+            Text(
+              text = "Custom Story",
+              style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+              color = palette.ink,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = "Pitch your own world",
+              fontSize = 12.sp,
+              color = palette.inkMuted,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
 
-            Column(
-              modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                  Brush.linearGradient(
-                    listOf(Color(0xFF2C2638), Color(0xFF191622)),
-                  ),
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                .clickable { guardNewStory { wildcardExpanded = true } }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-              Text(
-                text = "? Surprise Me",
-                style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
-                color = Color(0xFFFBF8F3),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              Text(
-                text = "Random era & stakes",
-                fontSize = 12.sp,
-                color = Color(0xFFEFECE6).copy(alpha = 0.78f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
+          Column(
+            modifier = Modifier
+              .weight(1f)
+              .clip(RoundedCornerShape(12.dp))
+              .background(palette.cardMuted)
+              .border(1.dp, hairline, RoundedCornerShape(12.dp))
+              .clickable { guardNewStory { wildcardExpanded = true } }
+              .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+          ) {
+            Text(
+              text = "Surprise Me",
+              style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+              color = palette.ink,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = "Random era & stakes",
+              fontSize = 12.sp,
+              color = palette.inkMuted,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
         }
       }
 
-      // 3. Finished Books (Tucked cleanly into Finished Shelf)
+      // 3. Finished Shelf
       if (finishedRuns.isNotEmpty()) {
         item {
           Row(
@@ -640,17 +611,16 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "FINISHED BOOKS",
-              fontSize = 11.5.sp,
-              fontWeight = FontWeight.Bold,
-              letterSpacing = 0.9.sp,
-              color = palette.inkMuted,
+              text = "Finished Shelf",
+              fontSize = 14.sp,
+              fontWeight = FontWeight.Medium,
+              color = palette.ink,
             )
             Text(
-              text = "Finished Shelf (${finishedRuns.size}) ›",
+              text = "${finishedRuns.size} ›",
               fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = palette.accent,
+              fontWeight = FontWeight.Medium,
+              color = palette.inkMuted,
             )
           }
         }
