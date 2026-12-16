@@ -1,9 +1,14 @@
 package com.echoesofchoice.app.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -130,6 +135,10 @@ fun HomeScreen(
   onExportStory: (FullSaveSnapshot) -> Unit,
   updateAvailableVersion: String? = null,
   onOpenUpdateRelease: () -> Unit = {},
+  globalNotice: String? = null,
+  onDismissGlobalNotice: () -> Unit = {},
+  personalNotice: String? = null,
+  onDismissPersonalNotice: () -> Unit = {},
 ) {
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.10f)
@@ -310,11 +319,45 @@ fun HomeScreen(
 
     HorizontalDivider(color = hairline)
 
+    // Global Dev Announcement (slides down cleanly from top, dismissible)
+    AnimatedVisibility(
+      visible = !globalNotice.isNullOrBlank(),
+      enter = expandVertically(tween(260)) + fadeIn(tween(220)),
+      exit = shrinkVertically(tween(220)) + fadeOut(tween(180)),
+    ) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .background(palette.accent.copy(alpha = 0.10f))
+          .padding(start = 24.dp, end = 16.dp, top = 11.dp, bottom = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = globalNotice.orEmpty(),
+          fontSize = 13.sp,
+          lineHeight = 18.sp,
+          color = palette.ink,
+          modifier = Modifier.weight(1f),
+        )
+        Text(
+          text = "×",
+          fontSize = 18.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = palette.inkMuted,
+          modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onDismissGlobalNotice)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+      }
+    }
+
     // Main Canvas
     LazyColumn(
       modifier = Modifier.weight(1f),
-      contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
-      verticalArrangement = Arrangement.spacedBy(24.dp),
+      contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+      verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
       // 0. The Reading Desk (Flat Editorial Active Book)
       item {
@@ -324,26 +367,38 @@ fun HomeScreen(
           modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           if (current != null) {
             Row(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.End,
+              horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(
-                text = if (activeRuns.size > 1) "Switch (${activeRuns.size}) ▾" else "Manage",
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
+                text = "Continue",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = palette.inkMuted,
+              )
+              Box(
                 modifier = Modifier
+                  .clip(RoundedCornerShape(8.dp))
+                  .background(palette.cardMuted)
+                  .border(1.dp, hairline, RoundedCornerShape(8.dp))
                   .clickable {
                     capNotice = false
                     showActiveSheet = true
                   }
-                  .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
-              )
+                  .padding(horizontal = 10.dp, vertical = 5.dp),
+              ) {
+                Text(
+                  text = if (activeRuns.size > 1) "Switch (${activeRuns.size}) ▾" else "Manage",
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = palette.ink,
+                )
+              }
             }
           }
 
@@ -425,9 +480,11 @@ fun HomeScreen(
               Text(
                 text = "Browse All (${featuredBooks.size}) ›",
                 fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.inkMuted,
-                modifier = Modifier.clickable(onClick = onOpenFeaturedCatalog),
+                fontWeight = FontWeight.SemiBold,
+                color = palette.ink,
+                modifier = Modifier
+                  .clickable(onClick = onOpenFeaturedCatalog)
+                  .padding(vertical = 2.dp),
               )
             }
           }
@@ -537,64 +594,110 @@ fun HomeScreen(
         }
       }
 
-      // 2. Start Fresh (Calm 2-Card Strip, no redundant header)
+      // 2. Create Your Own (Custom Story & Surprise Me with clear icons & hierarchy)
       item {
-        Row(
+        Column(
           modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Column(
-            modifier = Modifier
-              .weight(1f)
-              .clip(RoundedCornerShape(12.dp))
-              .background(palette.card)
-              .border(1.dp, hairline, RoundedCornerShape(12.dp))
-              .clickable { guardNewStory(onOpenCustomTale) }
-              .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+          Text(
+            text = "Create Your Own",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.inkMuted,
+          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            Text(
-              text = "Custom Story",
-              style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
-              color = palette.ink,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              text = "Pitch your own world",
-              fontSize = 12.sp,
-              color = palette.inkMuted,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-          }
+            Column(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.card)
+                .border(1.dp, palette.ink.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                .clickable { guardNewStory(onOpenCustomTale) }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+              ) {
+                Canvas(modifier = Modifier.size(14.dp)) {
+                  val s = size.minDimension
+                  drawLine(
+                    color = palette.accent,
+                    start = Offset(s * 0.15f, s * 0.85f),
+                    end = Offset(s * 0.82f, s * 0.18f),
+                    strokeWidth = 1.8.dp.toPx(),
+                    cap = StrokeCap.Round,
+                  )
+                  drawLine(
+                    color = palette.accent,
+                    start = Offset(s * 0.15f, s * 0.85f),
+                    end = Offset(s * 0.40f, s * 0.82f),
+                    strokeWidth = 1.6.dp.toPx(),
+                    cap = StrokeCap.Round,
+                  )
+                }
+                Text(
+                  text = "Custom Story",
+                  style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+                  color = palette.ink,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+              Text(
+                text = "Pitch your own world",
+                fontSize = 12.sp,
+                color = palette.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
 
-          Column(
-            modifier = Modifier
-              .weight(1f)
-              .clip(RoundedCornerShape(12.dp))
-              .background(palette.cardMuted)
-              .border(1.dp, hairline, RoundedCornerShape(12.dp))
-              .clickable { guardNewStory { wildcardExpanded = true } }
-              .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-          ) {
-            Text(
-              text = "Surprise Me",
-              style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
-              color = palette.ink,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              text = "Random era & stakes",
-              fontSize = 12.sp,
-              color = palette.inkMuted,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
+            Column(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.cardMuted)
+                .border(1.dp, palette.ink.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                .clickable { guardNewStory { wildcardExpanded = true } }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+              ) {
+                Canvas(modifier = Modifier.size(14.dp)) {
+                  val c = size.minDimension / 2f
+                  val r = size.minDimension * 0.44f
+                  drawLine(palette.accent, Offset(c, c - r), Offset(c, c + r), strokeWidth = 1.7.dp.toPx(), cap = StrokeCap.Round)
+                  drawLine(palette.accent, Offset(c - r, c), Offset(c + r, c), strokeWidth = 1.7.dp.toPx(), cap = StrokeCap.Round)
+                  drawLine(palette.accent, Offset(c - r * 0.6f, c - r * 0.6f), Offset(c + r * 0.6f, c + r * 0.6f), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+                  drawLine(palette.accent, Offset(c + r * 0.6f, c - r * 0.6f), Offset(c - r * 0.6f, c + r * 0.6f), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+                }
+                Text(
+                  text = "Surprise Me",
+                  style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+                  color = palette.ink,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+              Text(
+                text = "Random era & stakes",
+                fontSize = 12.sp,
+                color = palette.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
           }
         }
       }
@@ -618,9 +721,9 @@ fun HomeScreen(
             )
             Text(
               text = "${finishedRuns.size} ›",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.Medium,
-              color = palette.inkMuted,
+              fontSize = 13.5.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = palette.ink,
             )
           }
         }
@@ -818,6 +921,33 @@ fun HomeScreen(
       dismissButton = {
         TextButton(onClick = { pendingDeleteRun = null }) {
           Text("Cancel", color = palette.inkMuted)
+        }
+      },
+    )
+  }
+
+  if (!personalNotice.isNullOrBlank()) {
+    AlertDialog(
+      onDismissRequest = onDismissPersonalNotice,
+      containerColor = palette.card,
+      title = {
+        Text(
+          text = "A Note for You",
+          style = EchoesType.titleSerif.copy(fontSize = 19.sp),
+          color = palette.ink,
+        )
+      },
+      text = {
+        Text(
+          text = personalNotice,
+          fontSize = 14.5.sp,
+          lineHeight = 21.sp,
+          color = palette.ink,
+        )
+      },
+      confirmButton = {
+        TextButton(onClick = onDismissPersonalNotice) {
+          Text("Got it", color = palette.accent, fontWeight = FontWeight.SemiBold)
         }
       },
     )

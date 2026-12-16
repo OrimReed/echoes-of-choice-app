@@ -64,6 +64,38 @@ object ExportAndUpdateHelper {
   }
 
   suspend fun checkLatestGithubRelease(currentVersion: String): ReleaseCheckResult = withContext(Dispatchers.IO) {
+    val cleanCurrent = currentVersion.removePrefix("v").trim()
+    val directApkUrl = "https://github.com/OrimReed/echoes-of-choice-app/releases/latest/download/Echoes-of-Choice.apk"
+
+    // Check web redirect first (no 60/hr GitHub API rate limit)
+    val webConn = (URL("https://github.com/OrimReed/echoes-of-choice-app/releases/latest")
+      .openConnection() as HttpURLConnection).apply {
+      instanceFollowRedirects = false
+      requestMethod = "HEAD"
+      connectTimeout = 8000
+      readTimeout = 8000
+      setRequestProperty("User-Agent", "EchoesOfChoice-Android")
+    }
+    try {
+      val webCode = webConn.responseCode
+      val location = webConn.getHeaderField("Location").orEmpty().trim()
+      if (webCode in 300..399 && location.contains("/releases/tag/")) {
+        val tag = location.substringAfterLast("/releases/tag/").substringBefore("?").trim()
+        val cleanLatest = tag.removePrefix("v").trim()
+        if (cleanLatest.isNotBlank()) {
+          return@withContext ReleaseCheckResult(
+            latestVersion = cleanLatest,
+            releaseUrl = directApkUrl,
+            isNewer = isVersionNewer(cleanLatest, cleanCurrent),
+          )
+        }
+      }
+    } catch (_: Exception) {
+      // Fall through to GitHub REST API fallback
+    } finally {
+      webConn.disconnect()
+    }
+
     val conn = (URL("https://api.github.com/repos/OrimReed/echoes-of-choice-app/releases/latest")
       .openConnection() as HttpURLConnection).apply {
       connectTimeout = 8000
@@ -80,7 +112,6 @@ object ExportAndUpdateHelper {
       val json = JSONObject(body)
       val tag = json.optString("tag_name", "").trim()
       val cleanLatest = tag.removePrefix("v").trim()
-      val cleanCurrent = currentVersion.removePrefix("v").trim()
       val assets = json.optJSONArray("assets")
       var apkDownloadUrl = ""
       if (assets != null) {
@@ -94,8 +125,7 @@ object ExportAndUpdateHelper {
           }
         }
       }
-      val releaseUrl = apkDownloadUrl
-        .ifBlank { "https://github.com/OrimReed/echoes-of-choice-app/releases/latest/download/Echoes-of-Choice.apk" }
+      val releaseUrl = apkDownloadUrl.ifBlank { directApkUrl }
       ReleaseCheckResult(
         latestVersion = cleanLatest,
         releaseUrl = releaseUrl,

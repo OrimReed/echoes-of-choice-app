@@ -286,6 +286,12 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   var devDashboardError by mutableStateOf<String?>(null)
     private set
 
+  var globalNotice by mutableStateOf<String?>(null)
+    private set
+
+  var personalNotice by mutableStateOf<String?>(null)
+    private set
+
   var customInputDraft by mutableStateOf("")
 
   init {
@@ -344,6 +350,11 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     viewModelScope.launch {
       val remotePrefs = aiClient.fetchReaderPreferences(session.accessToken, ::refreshJwtForClient)
       if (remotePrefs != null) {
+        if (remotePrefs.pendingNotice.isNotBlank()) {
+          personalNotice = remotePrefs.pendingNotice
+        }
+        val dismissedGlobal = settingsStore.getDismissedGlobalNotice()
+        globalNotice = remotePrefs.globalNotice.takeIf { it.isNotBlank() && it != dismissedGlobal }
         if (!remotePrefs.onboardingCompleted && (onboardingCompleted || ageTier.isNotBlank() || preferredGenres.isNotEmpty())) {
           // Guest already completed onboarding locally before signing in: preserve & upload their picks
           val localPayload = ReaderPreferencesPayload(
@@ -542,8 +553,59 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     if (!isDevUser) return
     viewModelScope.launch {
       val ok = aiClient.updateAppConfig(jwt, latestVersion, apkUrl, noticeMessage, ::refreshJwtForClient)
-      if (ok) loadDevDashboard()
+      if (ok) {
+        val clean = noticeMessage.trim()
+        val dismissedGlobal = settingsStore.getDismissedGlobalNotice()
+        globalNotice = clean.takeIf { it.isNotBlank() && it != dismissedGlobal }
+        loadDevDashboard()
+      }
       onDone(ok)
+    }
+  }
+
+  fun dismissGlobalNotice() {
+    val cur = globalNotice?.trim().orEmpty()
+    if (cur.isNotBlank()) {
+      settingsStore.setDismissedGlobalNotice(cur)
+    }
+    globalNotice = null
+  }
+
+  fun dismissPersonalNotice() {
+    personalNotice = null
+    val jwt = authSession?.accessToken ?: return
+    viewModelScope.launch {
+      aiClient.dismissPersonalNotice(jwt, ::refreshJwtForClient)
+    }
+  }
+
+  fun resetDevPlayerQuota(userId: String, onResult: (Boolean, String?) -> Unit) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      val (ok, err) = aiClient.resetPlayerQuota(jwt, userId, ::refreshJwtForClient)
+      if (ok) loadDevDashboard()
+      onResult(ok, err)
+    }
+  }
+
+  fun setDevPlayerQuota(userId: String, dailyCap: Int?, onResult: (Boolean, String?) -> Unit) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      val (ok, err) = aiClient.setPlayerQuota(jwt, userId, dailyCap, ::refreshJwtForClient)
+      if (ok) loadDevDashboard()
+      onResult(ok, err)
+    }
+  }
+
+  fun sendDevPlayerNotice(userId: String, message: String, onResult: (Boolean, String?) -> Unit) {
+    val jwt = authSession?.accessToken ?: return
+    if (!isDevUser) return
+    viewModelScope.launch {
+      val (ok, err) = aiClient.sendPlayerNotice(jwt, userId, message, ::refreshJwtForClient)
+      if (ok) loadDevDashboard()
+      onResult(ok, err)
     }
   }
 

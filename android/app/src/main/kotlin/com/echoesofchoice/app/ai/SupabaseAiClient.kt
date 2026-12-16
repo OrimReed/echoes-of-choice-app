@@ -101,12 +101,46 @@ data class DevPlayerActivity(
   val preferredGenres: List<String> = emptyList(),
 )
 
+data class DevPlayerStory(
+  val title: String,
+  val mode: String,
+  val chapter: Int,
+  val state: String,
+  val updatedAt: String = "",
+)
+
+data class DevPlayerDetail(
+  val userId: String,
+  val email: String,
+  val tier: String,
+  val ageTier: String = "UNSET",
+  val createdAt: String? = null,
+  val lastActiveAt: String? = null,
+  val turns24h: Int = 0,
+  val turns7d: Int = 0,
+  val dailyCap: Int? = null,
+  val pendingNotice: String = "",
+  val preferredGenres: List<String> = emptyList(),
+  val customGenres: List<String> = emptyList(),
+  val stories: List<DevPlayerStory> = emptyList(),
+)
+
+data class DevActivityItem(
+  val id: String,
+  val type: String,
+  val title: String,
+  val detail: String,
+  val createdAt: String,
+)
+
 data class ReaderPreferencesPayload(
   val ageTier: String = "",
   val preferredGenres: List<String> = emptyList(),
   val defaultPlayerName: String = "",
   val defaultPronouns: String = "",
   val onboardingCompleted: Boolean = false,
+  val pendingNotice: String = "",
+  val globalNotice: String = "",
 )
 
 data class DevAppConfig(
@@ -141,6 +175,8 @@ data class DevDashboardData(
   val genreDemand: List<DevGenreStat> = emptyList(),
   val customGenreDemand: List<DevGenreStat> = emptyList(),
   val recentPlayers: List<DevPlayerActivity> = emptyList(),
+  val players: List<DevPlayerDetail> = emptyList(),
+  val activityEvents: List<DevActivityItem> = emptyList(),
   val ageBreakdown: Map<String, Int> = emptyMap(),
   val keys: List<DevKeyStatus> = emptyList(),
   val crashes: List<DevCrashItem> = emptyList(),
@@ -313,9 +349,29 @@ class SupabaseAiClient(
           defaultPlayerName = pref.optString("defaultPlayerName", ""),
           defaultPronouns = pref.optString("defaultPronouns", ""),
           onboardingCompleted = pref.optBoolean("onboardingCompleted", false),
+          pendingNotice = pref.optString("pendingNotice", "").trim(),
+          globalNotice = pref.optString("globalNotice", "").trim(),
         )
       }
     }.getOrNull()
+  }
+
+  suspend fun dismissPersonalNotice(
+    userJwt: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Boolean = withContext(Dispatchers.IO) {
+    if (!SupabaseConfig.isConfigured || userJwt.isBlank()) return@withContext false
+    val payload = JSONObject().put("action", "dismiss_personal_notice")
+    fun buildReq(token: String) = Request.Builder()
+      .url("${SupabaseConfig.SUPABASE_URL}/functions/v1/story-start")
+      .addHeader("Authorization", "Bearer $token")
+      .addHeader("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
+      .apply { if (deviceIdHash.isNotBlank()) addHeader("X-Device-Id", deviceIdHash) }
+      .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+      .build()
+    runCatching {
+      executeWithAuthRefresh(userJwt, onRefreshToken, ::buildReq).use { it.isSuccessful }
+    }.getOrDefault(false)
   }
 
   suspend fun saveReaderPreferences(
@@ -875,6 +931,8 @@ class SupabaseAiClient(
     val genreArr = obj.optJSONArray("genreDemand") ?: JSONArray()
     val customGenreArr = obj.optJSONArray("customGenreDemand") ?: JSONArray()
     val playersArr = obj.optJSONArray("recentPlayers") ?: JSONArray()
+    val fullPlayersArr = obj.optJSONArray("players") ?: JSONArray()
+    val activityArr = obj.optJSONArray("activityEvents") ?: JSONArray()
     val ageObj = obj.optJSONObject("ageBreakdown") ?: JSONObject()
     val keysArr = obj.optJSONArray("keys") ?: JSONArray()
     val crashesArr = obj.optJSONArray("crashes") ?: JSONArray()
@@ -941,6 +999,68 @@ class SupabaseAiClient(
                   if (g.isNotBlank()) add(g)
                 }
               },
+            ),
+          )
+        }
+      },
+      players = buildList {
+        for (i in 0 until fullPlayersArr.length()) {
+          val o = fullPlayersArr.optJSONObject(i) ?: continue
+          val prefs = o.optJSONArray("preferredGenres") ?: JSONArray()
+          val cust = o.optJSONArray("customGenres") ?: JSONArray()
+          val storiesArr = o.optJSONArray("stories") ?: JSONArray()
+          add(
+            DevPlayerDetail(
+              userId = o.optString("userId"),
+              email = o.optString("email"),
+              tier = o.optString("tier", "FREE"),
+              ageTier = o.optString("ageTier", "UNSET"),
+              createdAt = o.optString("createdAt").takeIf { it.isNotBlank() && it != "null" },
+              lastActiveAt = o.optString("lastActiveAt").takeIf { it.isNotBlank() && it != "null" },
+              turns24h = o.optInt("turns24h", 0),
+              turns7d = o.optInt("turns7d", 0),
+              dailyCap = if (o.isNull("dailyCap")) null else o.optInt("dailyCap"),
+              pendingNotice = o.optString("pendingNotice", ""),
+              preferredGenres = buildList {
+                for (j in 0 until prefs.length()) {
+                  val g = prefs.optString(j).trim()
+                  if (g.isNotBlank()) add(g)
+                }
+              },
+              customGenres = buildList {
+                for (j in 0 until cust.length()) {
+                  val g = cust.optString(j).trim()
+                  if (g.isNotBlank()) add(g)
+                }
+              },
+              stories = buildList {
+                for (j in 0 until storiesArr.length()) {
+                  val s = storiesArr.optJSONObject(j) ?: continue
+                  add(
+                    DevPlayerStory(
+                      title = s.optString("title", "Untitled"),
+                      mode = s.optString("mode", "Featured"),
+                      chapter = s.optInt("chapter", 1),
+                      state = s.optString("state", "ACTIVE"),
+                      updatedAt = s.optString("updatedAt", ""),
+                    ),
+                  )
+                }
+              },
+            ),
+          )
+        }
+      },
+      activityEvents = buildList {
+        for (i in 0 until activityArr.length()) {
+          val o = activityArr.optJSONObject(i) ?: continue
+          add(
+            DevActivityItem(
+              id = o.optString("id"),
+              type = o.optString("type", "SIGNUP"),
+              title = o.optString("title"),
+              detail = o.optString("detail"),
+              createdAt = o.optString("created_at"),
             ),
           )
         }
@@ -1083,5 +1203,51 @@ class SupabaseAiClient(
       put("noticeMessage", noticeMessage)
     }
     return postAdminAction(userJwt, payload, onRefreshToken).first
+  }
+
+  suspend fun resetPlayerQuota(
+    userJwt: String,
+    userId: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Pair<Boolean, String?> {
+    val payload = JSONObject().apply {
+      put("action", "reset_player_quota")
+      put("userId", userId)
+    }
+    val (ok, obj) = postAdminAction(userJwt, payload, onRefreshToken)
+    val err = if (ok) null else obj?.optString("error")?.takeIf { it.isNotBlank() } ?: "Could not reset quota."
+    return ok to err
+  }
+
+  suspend fun setPlayerQuota(
+    userJwt: String,
+    userId: String,
+    dailyCap: Int?,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Pair<Boolean, String?> {
+    val payload = JSONObject().apply {
+      put("action", "set_player_quota")
+      put("userId", userId)
+      put("dailyCap", dailyCap ?: JSONObject.NULL)
+    }
+    val (ok, obj) = postAdminAction(userJwt, payload, onRefreshToken)
+    val err = if (ok) null else obj?.optString("error")?.takeIf { it.isNotBlank() } ?: "Could not update quota."
+    return ok to err
+  }
+
+  suspend fun sendPlayerNotice(
+    userJwt: String,
+    userId: String,
+    message: String,
+    onRefreshToken: (suspend () -> String?)? = null,
+  ): Pair<Boolean, String?> {
+    val payload = JSONObject().apply {
+      put("action", "send_player_notice")
+      put("userId", userId)
+      put("message", message)
+    }
+    val (ok, obj) = postAdminAction(userJwt, payload, onRefreshToken)
+    val err = if (ok) null else obj?.optString("error")?.takeIf { it.isNotBlank() } ?: "Could not send message."
+    return ok to err
   }
 }

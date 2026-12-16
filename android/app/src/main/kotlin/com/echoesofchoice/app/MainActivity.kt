@@ -156,6 +156,10 @@ class MainActivity : ComponentActivity() {
               val url = (vm.updateCheckState as? UpdateCheckState.UpdateAvailable)?.releaseUrl
               if (!url.isNullOrBlank()) vm.openReleaseUrl(url)
             },
+            globalNotice = vm.globalNotice,
+            onDismissGlobalNotice = vm::dismissGlobalNotice,
+            personalNotice = vm.personalNotice,
+            onDismissPersonalNotice = vm::dismissPersonalNotice,
           )
 
           AppScreen.FEATURED_CATALOG -> FeaturedCatalogScreen(
@@ -426,6 +430,9 @@ class MainActivity : ComponentActivity() {
             },
             onManageTester = vm::manageDevTester,
             onUpdateAppConfig = vm::updateDevAppConfig,
+            onResetPlayerQuota = vm::resetDevPlayerQuota,
+            onSetPlayerQuota = vm::setDevPlayerQuota,
+            onSendPlayerNotice = vm::sendDevPlayerNotice,
             onBack = { vm.navigateBack() },
           )
         }

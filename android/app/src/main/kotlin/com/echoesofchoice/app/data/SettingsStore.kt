@@ -107,6 +107,12 @@ class SettingsStore(private val context: Context) {
     editor.apply()
   }
 
+  fun getDismissedGlobalNotice(): String = prefs.getString("dismissed_global_notice", "") ?: ""
+
+  fun setDismissedGlobalNotice(message: String) {
+    prefs.edit().putString("dismissed_global_notice", message.trim()).apply()
+  }
+
   fun getLastUserId(): String = prefs.getString("last_user_id", "") ?: ""
 
   fun setLastUserId(userId: String) {
