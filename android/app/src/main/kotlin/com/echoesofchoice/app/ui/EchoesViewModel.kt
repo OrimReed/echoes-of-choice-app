@@ -882,6 +882,13 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  var updateBannerDismissed by mutableStateOf(false)
+    private set
+
+  fun dismissUpdateBanner() {
+    updateBannerDismissed = true
+  }
+
   fun openReleaseUrl(url: String) {
     if (!url.startsWith("https://github.com/")) return
     val directUrl = if (url.endsWith(".apk", ignoreCase = true)) {
@@ -890,35 +897,10 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       "https://github.com/OrimReed/echoes-of-choice-app/releases/latest/download/Echoes-of-Choice.apk"
     }
     val app = getApplication<Application>()
-    val queued = runCatching {
-      val dm = app.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
-        ?: return@runCatching false
-      val versionSuffix = (updateCheckState as? UpdateCheckState.UpdateAvailable)
-        ?.latestVersion?.replace(Regex("[^A-Za-z0-9._-]"), "")?.takeIf { it.isNotBlank() }
-        ?: "latest"
-      val fileName = "Echoes-of-Choice-$versionSuffix.apk"
-      val request = android.app.DownloadManager.Request(Uri.parse(directUrl))
-        .setTitle("Echoes of Choice $versionSuffix")
-        .setDescription("Downloading latest release...")
-        .setMimeType("application/vnd.android.package-archive")
-        .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setAllowedOverMetered(true)
-        .setAllowedOverRoaming(true)
-        .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
-      dm.enqueue(request)
-      android.widget.Toast.makeText(
-        app,
-        "Downloading $versionSuffix — tap notification when done to install.",
-        android.widget.Toast.LENGTH_LONG,
-      ).show()
-      true
-    }.getOrDefault(false)
-    if (!queued) {
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUrl)).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      }
-      runCatching { app.startActivity(intent) }
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUrl)).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
+    runCatching { app.startActivity(intent) }
   }
 
   fun openStoryCover(book: FeaturedBookSummary) {

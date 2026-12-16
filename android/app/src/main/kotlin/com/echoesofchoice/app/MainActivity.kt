@@ -151,11 +151,12 @@ class MainActivity : ComponentActivity() {
             onOpenProfile = { vm.navigateTo(AppScreen.READER_PROFILE) },
             onOpenSettings = { vm.navigateTo(AppScreen.SETTINGS) },
             onExportStory = { snap -> exportTargetSnapshot = snap },
-            updateAvailableVersion = (vm.updateCheckState as? UpdateCheckState.UpdateAvailable)?.latestVersion,
+            updateAvailableVersion = if (vm.updateBannerDismissed) null else (vm.updateCheckState as? UpdateCheckState.UpdateAvailable)?.latestVersion,
             onOpenUpdateRelease = {
               val url = (vm.updateCheckState as? UpdateCheckState.UpdateAvailable)?.releaseUrl
               if (!url.isNullOrBlank()) vm.openReleaseUrl(url)
             },
+            onDismissUpdateBanner = vm::dismissUpdateBanner,
             globalNotice = vm.globalNotice,
             onDismissGlobalNotice = vm::dismissGlobalNotice,
             personalNotice = vm.personalNotice,

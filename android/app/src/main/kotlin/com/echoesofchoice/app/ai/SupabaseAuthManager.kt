@@ -215,10 +215,15 @@ class SupabaseAuthManager(context: Context) {
         val raw = resp.body?.string().orEmpty()
         val json = runCatching { JSONObject(raw) }.getOrNull()
         if (!resp.isSuccessful) {
-          val msg = json?.optString("error_description")
+          val rawMsg = json?.optString("error_description")
             ?.takeIf { it.isNotBlank() }
             ?: json?.optString("msg")?.takeIf { it.isNotBlank() }
             ?: "Authentication failed (${resp.code})."
+          val msg = if (rawMsg.contains("Invalid login credentials", ignoreCase = true)) {
+            "Wrong email or password. New here or used Google before? Tap Create Account or Continue with Google."
+          } else {
+            rawMsg
+          }
           return AuthResult.Error(msg)
         }
 

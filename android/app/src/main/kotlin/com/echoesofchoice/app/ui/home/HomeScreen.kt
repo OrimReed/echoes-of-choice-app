@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -51,8 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -66,6 +68,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,6 +138,7 @@ fun HomeScreen(
   onExportStory: (FullSaveSnapshot) -> Unit,
   updateAvailableVersion: String? = null,
   onOpenUpdateRelease: () -> Unit = {},
+  onDismissUpdateBanner: () -> Unit = {},
   globalNotice: String? = null,
   onDismissGlobalNotice: () -> Unit = {},
   personalNotice: String? = null,
@@ -151,7 +155,7 @@ fun HomeScreen(
   var showActiveSheet by remember { mutableStateOf(false) }
   var capNotice by remember { mutableStateOf(false) }
   var pendingDeleteRun by remember { mutableStateOf<FullSaveSnapshot?>(null) }
-  var previewIndex by remember { mutableIntStateOf(0) }
+  var selectedTab by remember(activeRuns.isEmpty()) { mutableIntStateOf(if (activeRuns.isNotEmpty()) 0 else 1) }
   val enterProgress = remember { Animatable(0f) }
 
   BackHandler(enabled = wildcardExpanded) {
@@ -296,28 +300,50 @@ fun HomeScreen(
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .background(palette.accent.copy(alpha = 0.12f))
+          .padding(horizontal = 20.dp, vertical = 4.dp)
+          .shadow(2.dp, RoundedCornerShape(14.dp))
+          .clip(RoundedCornerShape(14.dp))
+          .background(palette.card)
+          .border(1.dp, hairline, RoundedCornerShape(14.dp))
           .clickable(onClick = onOpenUpdateRelease)
-          .padding(horizontal = 24.dp, vertical = 10.dp),
+          .padding(start = 16.dp, end = 10.dp, top = 11.dp, bottom = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = "Update $updateAvailableVersion is available",
-          fontSize = 13.sp,
+          text = "Echoes $updateAvailableVersion is ready",
+          fontSize = 13.5.sp,
           fontWeight = FontWeight.Medium,
           color = palette.ink,
+          modifier = Modifier.weight(1f),
         )
-        Text(
-          text = "Download",
-          fontSize = 13.sp,
-          fontWeight = FontWeight.SemiBold,
-          color = palette.accent,
-        )
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text = "Update",
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.accent,
+            modifier = Modifier
+              .clip(RoundedCornerShape(8.dp))
+              .clickable(onClick = onOpenUpdateRelease)
+              .padding(horizontal = 6.dp, vertical = 4.dp),
+          )
+          Text(
+            text = "×",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.inkMuted,
+            modifier = Modifier
+              .clip(CircleShape)
+              .clickable(onClick = onDismissUpdateBanner)
+              .padding(horizontal = 6.dp, vertical = 2.dp),
+          )
+        }
       }
     }
-
-    HorizontalDivider(color = hairline)
 
     // Global Dev Announcement (slides down cleanly from top, dismissible)
     AnimatedVisibility(
@@ -353,115 +379,223 @@ fun HomeScreen(
       }
     }
 
-    // Main Canvas
-    LazyColumn(
-      modifier = Modifier.weight(1f),
-      contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-      verticalArrangement = Arrangement.spacedBy(22.dp),
-    ) {
-      // 0. The Reading Desk (Flat Editorial Active Book)
-      item {
-        val current = if (activeRuns.isNotEmpty()) activeRuns[previewIndex % activeRuns.size] else null
+    // Main Canvas: 2-Tab Desk & Explore
+    if (selectedTab == 0) {
+      // Tab 0: Desk (Active Reading Space)
+      Column(
+        modifier = Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+      ) {
+        if (activeRuns.isNotEmpty()) {
+          val pagerState = rememberPagerState(pageCount = { activeRuns.size })
+          val current = activeRuns[pagerState.currentPage.coerceIn(0, activeRuns.lastIndex)]
 
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          if (current != null) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
+          HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 76.dp),
+            pageSpacing = 18.dp,
+            modifier = Modifier.fillMaxWidth(),
+          ) { page ->
+            val run = activeRuns[page]
+            val modeLabel = when (run.run.startMode) {
+              com.echoesofchoice.app.domain.StartMode.STORY_SHELF -> "Featured Story"
+              com.echoesofchoice.app.domain.StartMode.CUSTOM_TALE -> "Custom Story"
+              com.echoesofchoice.app.domain.StartMode.WILDCARD -> "Surprise Me"
+            }
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(272.dp)
+                .shadow(10.dp, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .background(coverGradientForGenre("${run.run.id} ${run.run.title} ${run.run.premise}"))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                .clickable { onResumeRun(run) },
             ) {
-              Text(
-                text = "Continue",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.inkMuted,
-              )
               Box(
                 modifier = Modifier
-                  .clip(RoundedCornerShape(8.dp))
-                  .background(palette.cardMuted)
-                  .border(1.dp, hairline, RoundedCornerShape(8.dp))
-                  .clickable {
-                    capNotice = false
-                    showActiveSheet = true
-                  }
-                  .padding(horizontal = 10.dp, vertical = 5.dp),
+                  .fillMaxHeight()
+                  .width(6.dp)
+                  .background(Color.White.copy(alpha = 0.14f)),
+              )
+              Column(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
               ) {
                 Text(
-                  text = if (activeRuns.size > 1) "Switch (${activeRuns.size}) ▾" else "Manage",
+                  text = modeLabel.uppercase(),
+                  fontSize = 10.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  letterSpacing = 1.sp,
+                  color = com.echoesofchoice.app.ui.theme.CoverPillTint,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                  Text(
+                    text = run.run.title,
+                    style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 27.sp),
+                    color = Color(0xFFFBF8F3),
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Box(
+                    modifier = Modifier
+                      .width(30.dp)
+                      .height(1.dp)
+                      .background(Color(0xFFFBF8F3).copy(alpha = 0.28f)),
+                  )
+                }
+                Text(
+                  text = "Chapter ${run.run.currentAct}",
                   fontSize = 12.sp,
-                  fontWeight = FontWeight.SemiBold,
-                  color = palette.ink,
+                  fontWeight = FontWeight.Medium,
+                  color = Color(0xFFEFECE6).copy(alpha = 0.78f),
                 )
               }
             }
           }
 
-          if (current != null) {
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onResumeRun(current) },
-              verticalArrangement = Arrangement.spacedBy(4.dp),
+          if (activeRuns.size > 1) {
+            Spacer(Modifier.height(16.dp))
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(7.dp),
+              verticalAlignment = Alignment.CenterVertically,
             ) {
-              Text(
-                text = current.run.title,
-                style = EchoesType.titleSerif.copy(fontSize = 23.sp, lineHeight = 28.sp),
-                color = palette.ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-              )
-              val chLabel = current.run.chapterTitle.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
-              Text(
-                text = "As ${current.character.name} · Ch. ${current.run.currentAct}$chLabel",
-                fontSize = 13.5.sp,
-                color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
+              repeat(activeRuns.size) { idx ->
+                val isSelected = pagerState.currentPage == idx
+                Box(
+                  modifier = Modifier
+                    .size(if (isSelected) 7.dp else 6.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) palette.accent else palette.ink.copy(alpha = 0.20f)),
+                )
+              }
             }
-            Spacer(Modifier.height(2.dp))
+          }
+
+          Spacer(Modifier.height(18.dp))
+
+          Text(
+            text = current.run.title,
+            style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 27.sp),
+            color = palette.ink,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 32.dp),
+          )
+          Spacer(Modifier.height(5.dp))
+          val chLabel = current.run.chapterTitle.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+          Text(
+            text = "As ${current.character.name} · Ch. ${current.run.currentAct}$chLabel",
+            fontSize = 13.5.sp,
+            color = palette.inkMuted,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 32.dp),
+          )
+
+          Spacer(Modifier.height(22.dp))
+
+          Box(
+            modifier = Modifier
+              .clip(CircleShape)
+              .background(palette.accent)
+              .clickable { onResumeRun(current) }
+              .padding(horizontal = 44.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = "Continue",
+              fontSize = 15.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = palette.onAccent,
+            )
+          }
+
+          Spacer(Modifier.height(14.dp))
+
+          Text(
+            text = if (activeRuns.size > 1) "Manage ${activeRuns.size} active stories" else "Manage story",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.inkMuted,
+            modifier = Modifier
+              .clip(RoundedCornerShape(8.dp))
+              .clickable {
+                capNotice = false
+                showActiveSheet = true
+              }
+              .padding(horizontal = 12.dp, vertical = 6.dp),
+          )
+        } else {
+          // Empty Desk fallback
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Text(
+              text = "Your desk is clear",
+              style = EchoesType.titleSerif.copy(fontSize = 24.sp),
+              color = palette.ink,
+              textAlign = TextAlign.Center,
+            )
+            Text(
+              text = "Pick a featured book or create your own world in Explore.",
+              fontSize = 14.sp,
+              lineHeight = 20.sp,
+              color = palette.inkMuted,
+              textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(6.dp))
             Box(
               modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(CircleShape)
                 .background(palette.accent)
-                .clickable { onResumeRun(current) }
-                .padding(vertical = 13.dp),
+                .clickable { selectedTab = 1 }
+                .padding(horizontal = 32.dp, vertical = 13.dp),
               contentAlignment = Alignment.Center,
             ) {
               Text(
-                text = "Resume Story",
+                text = "Browse Explore",
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = palette.onAccent,
               )
             }
-          } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text(
-                text = "Ready for a new story",
-                style = EchoesType.titleSerif.copy(fontSize = 21.sp),
-                color = palette.ink,
-              )
-              Text(
-                text = "Pick a featured book below, or write your own.",
-                fontSize = 13.5.sp,
-                color = palette.inkMuted,
-              )
-            }
+            Text(
+              text = "Read Orim's Guide",
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Medium,
+              color = palette.inkMuted,
+              modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onStartOrimGuide)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
           }
-          HorizontalDivider(color = hairline, modifier = Modifier.padding(top = 6.dp))
         }
       }
-
-      // 1. Featured Stories (Tall Cinema Poster Carousel)
-      item {
+    } else {
+      // Tab 1: Explore (Discover & Create)
+      LazyColumn(
+        modifier = Modifier.weight(1f),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+      ) {
+        // 1. Featured Stories (Tall Cinema Poster Carousel)
+        item {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Row(
             modifier = Modifier
@@ -608,94 +742,98 @@ fun HomeScreen(
             fontWeight = FontWeight.SemiBold,
             color = palette.inkMuted,
           )
-          Row(
+          Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            Column(
+            Row(
               modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
                 .background(palette.card)
-                .border(1.dp, palette.ink.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                .border(1.dp, hairline, RoundedCornerShape(14.dp))
                 .clickable { guardNewStory(onOpenCustomTale) }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+              Canvas(modifier = Modifier.size(18.dp)) {
+                val s = size.minDimension
+                drawLine(
+                  color = palette.accent,
+                  start = Offset(s * 0.15f, s * 0.85f),
+                  end = Offset(s * 0.82f, s * 0.18f),
+                  strokeWidth = 2.dp.toPx(),
+                  cap = StrokeCap.Round,
+                )
+                drawLine(
+                  color = palette.accent,
+                  start = Offset(s * 0.15f, s * 0.85f),
+                  end = Offset(s * 0.40f, s * 0.82f),
+                  strokeWidth = 1.8.dp.toPx(),
+                  cap = StrokeCap.Round,
+                )
+              }
+              Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
-                Canvas(modifier = Modifier.size(14.dp)) {
-                  val s = size.minDimension
-                  drawLine(
-                    color = palette.accent,
-                    start = Offset(s * 0.15f, s * 0.85f),
-                    end = Offset(s * 0.82f, s * 0.18f),
-                    strokeWidth = 1.8.dp.toPx(),
-                    cap = StrokeCap.Round,
-                  )
-                  drawLine(
-                    color = palette.accent,
-                    start = Offset(s * 0.15f, s * 0.85f),
-                    end = Offset(s * 0.40f, s * 0.82f),
-                    strokeWidth = 1.6.dp.toPx(),
-                    cap = StrokeCap.Round,
-                  )
-                }
                 Text(
                   text = "Custom Story",
-                  style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+                  style = EchoesType.titleSerif.copy(fontSize = 16.5.sp),
                   color = palette.ink,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                  text = "Pitch your own world, role, and stakes",
+                  fontSize = 12.5.sp,
+                  color = palette.inkMuted,
                 )
               }
               Text(
-                text = "Pitch your own world",
-                fontSize = 12.sp,
+                text = "›",
+                fontSize = 18.sp,
                 color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
               )
             }
 
-            Column(
+            Row(
               modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
                 .background(palette.cardMuted)
-                .border(1.dp, palette.ink.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                .border(1.dp, hairline, RoundedCornerShape(14.dp))
                 .clickable { guardNewStory { wildcardExpanded = true } }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+              Canvas(modifier = Modifier.size(18.dp)) {
+                val c = size.minDimension / 2f
+                val r = size.minDimension * 0.44f
+                drawLine(palette.accent, Offset(c, c - r), Offset(c, c + r), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(palette.accent, Offset(c - r, c), Offset(c + r, c), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(palette.accent, Offset(c - r * 0.6f, c - r * 0.6f), Offset(c + r * 0.6f, c + r * 0.6f), strokeWidth = 1.3.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(palette.accent, Offset(c + r * 0.6f, c - r * 0.6f), Offset(c - r * 0.6f, c + r * 0.6f), strokeWidth = 1.3.dp.toPx(), cap = StrokeCap.Round)
+              }
+              Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
-                Canvas(modifier = Modifier.size(14.dp)) {
-                  val c = size.minDimension / 2f
-                  val r = size.minDimension * 0.44f
-                  drawLine(palette.accent, Offset(c, c - r), Offset(c, c + r), strokeWidth = 1.7.dp.toPx(), cap = StrokeCap.Round)
-                  drawLine(palette.accent, Offset(c - r, c), Offset(c + r, c), strokeWidth = 1.7.dp.toPx(), cap = StrokeCap.Round)
-                  drawLine(palette.accent, Offset(c - r * 0.6f, c - r * 0.6f), Offset(c + r * 0.6f, c + r * 0.6f), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
-                  drawLine(palette.accent, Offset(c + r * 0.6f, c - r * 0.6f), Offset(c - r * 0.6f, c + r * 0.6f), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
-                }
                 Text(
                   text = "Surprise Me",
-                  style = EchoesType.titleSerif.copy(fontSize = 15.5.sp),
+                  style = EchoesType.titleSerif.copy(fontSize = 16.5.sp),
                   color = palette.ink,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                  text = "Random era, genre & opening dilemma",
+                  fontSize = 12.5.sp,
+                  color = palette.inkMuted,
                 )
               }
               Text(
-                text = "Random era & stakes",
-                fontSize = 12.sp,
+                text = "›",
+                fontSize = 18.sp,
                 color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
               )
             }
           }
@@ -726,6 +864,82 @@ fun HomeScreen(
               color = palette.ink,
             )
           }
+        }
+      }
+      }
+    }
+
+    // Bottom Navigation Bar (Desk | Explore)
+    HorizontalDivider(color = hairline)
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .background(palette.canvas)
+        .padding(bottom = 6.dp),
+      horizontalArrangement = Arrangement.SpaceEvenly,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      val tabs = listOf("Desk", "Explore")
+      tabs.forEachIndexed { idx, label ->
+        val selected = selectedTab == idx
+        val tint = if (selected) palette.accent else palette.inkMuted
+        Column(
+          modifier = Modifier
+            .weight(1f)
+            .clickable { selectedTab = idx }
+            .padding(bottom = 6.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+          Box(
+            modifier = Modifier
+              .width(28.dp)
+              .height(2.5.dp)
+              .clip(CircleShape)
+              .background(if (selected) palette.accent else Color.Transparent),
+          )
+          Spacer(Modifier.height(2.dp))
+          Canvas(modifier = Modifier.size(18.dp)) {
+            val stroke = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val s = size.minDimension
+            if (idx == 0) {
+              // Open book / Desk icon
+              drawRoundRect(
+                color = tint,
+                topLeft = Offset(s * 0.14f, s * 0.16f),
+                size = androidx.compose.ui.geometry.Size(s * 0.72f, s * 0.68f),
+                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                style = stroke,
+              )
+              drawLine(
+                color = tint,
+                start = Offset(s * 0.34f, s * 0.16f),
+                end = Offset(s * 0.34f, s * 0.84f),
+                strokeWidth = 1.4.dp.toPx(),
+              )
+            } else {
+              // Compass / Sparkle Explore icon
+              drawCircle(
+                color = tint,
+                radius = s * 0.38f,
+                style = stroke,
+              )
+              val path = Path().apply {
+                moveTo(s * 0.64f, s * 0.36f)
+                lineTo(s * 0.44f, s * 0.44f)
+                lineTo(s * 0.36f, s * 0.64f)
+                lineTo(s * 0.56f, s * 0.56f)
+                close()
+              }
+              drawPath(path = path, color = tint, style = stroke)
+            }
+          }
+          Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = tint,
+          )
         }
       }
     }
