@@ -1,6 +1,7 @@
 package com.echoesofchoice.app.ui.story
 
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -83,6 +86,14 @@ fun StoryScreen(
   isGenerating: Boolean,
   pendingActionEcho: String? = null,
   customInput: String,
+  pendingUsedItem: com.echoesofchoice.app.domain.PocketItem? = null,
+  onClearPendingUsedItem: () -> Unit = {},
+  hubFeedbackBanner: String? = null,
+  onClearHubFeedback: () -> Unit = {},
+  onHubAction: (String) -> Unit = {},
+  onHubBack: () -> Unit = {},
+  onHubResumeAfterScene: () -> Unit = {},
+  onHubExit: () -> Unit = {},
   offlineBanner: String?,
   offlineBannerRetryable: Boolean = true,
   inkwellStatus: InkwellStatus = InkwellStatus(),
@@ -102,7 +113,17 @@ fun StoryScreen(
   onOpenProfile: () -> Unit,
   onOpenSettings: () -> Unit,
 ) {
-  BackHandler(onBack = onBackToLibrary)
+  val context = LocalContext.current
+  var lastBackPressMs by remember { mutableLongStateOf(0L) }
+  BackHandler {
+    val now = System.currentTimeMillis()
+    if (now - lastBackPressMs <= 1800L) {
+      onBackToLibrary()
+    } else {
+      lastBackPressMs = now
+      Toast.makeText(context, "Press Back again to return to Desk", Toast.LENGTH_SHORT).show()
+    }
+  }
 
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.12f)
@@ -114,6 +135,14 @@ fun StoryScreen(
   val isContinueOnly = latestTurn?.beatType == BeatType.CONTINUE_BEAT
   val isEnding = snapshot.run.lifecycleState == RunLifecycleState.ENDING ||
     snapshot.run.lifecycleState == RunLifecycleState.COMPLETED
+  val activeHub = snapshot.run.activeHub
+  val hubNode = activeHub?.let { com.echoesofchoice.app.engine.HubEngine.currentNode(it) }
+  val hubParent = activeHub?.let { com.echoesofchoice.app.engine.HubEngine.parentNode(it) }
+  val isHubActive = activeHub != null && !activeHub.isPaused && !isEnding && !isGenerating
+
+  BackHandler(enabled = isHubActive && hubParent != null) {
+    onHubBack()
+  }
   val allowCustomTyping = !isContinueOnly && !isEnding && !isGenerating && (latestTurn?.allowCustomInput != false)
   var showQuickReaderSheet by remember { mutableStateOf(false) }
   var showFlagDialog by remember { mutableStateOf(false) }
@@ -439,6 +468,184 @@ fun StoryScreen(
           )
         }
 
+        // Page Prose / Active Hub Canvas
+        if (isHubActive && hubNode != null) {
+          val currencyLabel = snapshot.character.currencyName?.takeIf { it.isNotBlank() } ?: activeHub.currencyName
+          val statusBits = buildList {
+            if (activeHub.timeMax > 0) add("${activeHub.timeRemaining} ${activeHub.timeUnit} left")
+            if (currencyLabel.isNotBlank()) add("${snapshot.character.currencyBalance} $currencyLabel")
+            add("Bag ${snapshot.pocket.size}/${activeHub.pocketLimit}")
+          }.joinToString(" · ")
+
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (hubNode.tag.isNotBlank()) {
+              Text(
+                text = hubNode.tag.uppercase(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = palette.accent,
+              )
+            }
+            Text(
+              text = hubNode.title,
+              style = EchoesType.titleSerif.copy(fontSize = 24.sp, lineHeight = 30.sp),
+              color = palette.ink,
+            )
+            if (statusBits.isNotBlank()) {
+              Text(
+                text = statusBits,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.inkMuted,
+              )
+            }
+            if (hubNode.prose.isNotBlank()) {
+              Spacer(Modifier.height(2.dp))
+              Text(
+                text = hubNode.prose,
+                style = EchoesType.prose(settings.proseSizeSp),
+                color = palette.ink,
+              )
+            }
+          }
+
+          if (!hubFeedbackBanner.isNullOrBlank()) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.accent.copy(alpha = 0.10f))
+                .clickable(onClick = onClearHubFeedback)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = hubFeedbackBanner,
+                fontSize = 13.sp,
+                color = palette.ink,
+                modifier = Modifier.weight(1f),
+              )
+              Text(
+                text = "×",
+                fontSize = 16.sp,
+                color = palette.inkMuted,
+                modifier = Modifier.padding(start = 8.dp),
+              )
+            }
+          }
+
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(palette.card)
+              .border(1.dp, hairline, RoundedCornerShape(12.dp)),
+          ) {
+            hubNode.actions.forEachIndexed { idx, act ->
+              if (idx > 0) HorizontalDivider(color = hairline)
+              val exhausted = act.done || (act.maxUses != null && act.usedCount >= act.maxUses)
+              val rightLabel = when {
+                act.done && act.type == com.echoesofchoice.app.domain.HubActionType.STOCK -> "Sold Out"
+                act.done -> "Done"
+                act.type == com.echoesofchoice.app.domain.HubActionType.STOCK && act.price > 0 ->
+                  "${act.price} ${currencyLabel.ifBlank { "Coins" }}"
+                act.type == com.echoesofchoice.app.domain.HubActionType.MOVE ->
+                  if (act.timeCost > 0) "${act.timeCost} ${activeHub.timeUnit} ›" else "Enter ›"
+                act.type == com.echoesofchoice.app.domain.HubActionType.SCENE ->
+                  if (act.timeCost > 0) "Scene · ${act.timeCost} ${activeHub.timeUnit}" else "Scene ›"
+                act.type == com.echoesofchoice.app.domain.HubActionType.WORK ->
+                  "+${act.rewardCurrency} ${currencyLabel.ifBlank { "Coins" }}"
+                act.type == com.echoesofchoice.app.domain.HubActionType.PREP ->
+                  if (act.statName.isNotBlank()) "+${act.statDelta}% ${act.statName}" else "Train"
+                act.type == com.echoesofchoice.app.domain.HubActionType.REST ->
+                  if (act.timeCost > 0) "Rest · ${act.timeCost} ${activeHub.timeUnit}" else "Rest"
+                else -> "Go"
+              }
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .alpha(if (exhausted) 0.45f else 1f)
+                  .clickable(enabled = !exhausted) {
+                    fireHaptic()
+                    onHubAction(act.id)
+                  }
+                  .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(
+                  modifier = Modifier.weight(1f).padding(end = 12.dp),
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  Text(
+                    text = act.label,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.ink,
+                  )
+                  if (act.subtitle.isNotBlank()) {
+                    Text(
+                      text = act.subtitle,
+                      fontSize = 12.5.sp,
+                      color = palette.inkMuted,
+                    )
+                  }
+                }
+                Text(
+                  text = rightLabel,
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = if (exhausted) palette.inkMuted else palette.accent,
+                )
+              }
+            }
+          }
+
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            if (hubParent != null) {
+              Text(
+                text = "← Back to ${hubParent.title}",
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.accent,
+                modifier = Modifier
+                  .clip(RoundedCornerShape(8.dp))
+                  .clickable {
+                    fireHaptic()
+                    onHubBack()
+                  }
+                  .padding(vertical = 8.dp, horizontal = 4.dp),
+              )
+            } else {
+              Spacer(Modifier.width(1.dp))
+            }
+            if (com.echoesofchoice.app.engine.HubEngine.canExitHubHere(activeHub)) {
+              Box(
+                modifier = Modifier
+                  .clip(CircleShape)
+                  .background(palette.accent)
+                  .clickable {
+                    fireHaptic()
+                    onHubExit()
+                  }
+                  .padding(horizontal = 20.dp, vertical = 11.dp),
+              ) {
+                Text(
+                  text = if (activeHub.timeRemaining <= 0) "Time Up · ${activeHub.exitLabel}" else activeHub.exitLabel,
+                  fontSize = 13.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = palette.onAccent,
+                )
+              }
+            }
+          }
+        } else {
         // Page Prose
         Text(
           text = formatInlineItalics(latestTurn.proseText),
@@ -451,6 +658,29 @@ fun StoryScreen(
         )
 
         Spacer(Modifier.height(4.dp))
+
+        if (activeHub != null && activeHub.isPaused && !isEnding && !isGenerating && hubNode != null) {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(palette.card)
+              .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+              .clickable {
+                fireHaptic()
+                onHubResumeAfterScene()
+              }
+              .padding(vertical = 12.dp, horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = "Return to ${hubNode.title}",
+              fontSize = 14.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = palette.accent,
+            )
+          }
+        }
 
         // Choices / Chapter Break / Book Ending
         if (isEnding) {
@@ -552,6 +782,34 @@ fun StoryScreen(
           val canPressNext = selectedChoiceText != null || canSubmitCustom
 
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (pendingUsedItem != null) {
+              Row(
+                modifier = Modifier
+                  .clip(RoundedCornerShape(999.dp))
+                  .background(palette.accent.copy(alpha = 0.12f))
+                  .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                  .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = "Using: ${pendingUsedItem.name}",
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = palette.accent,
+                )
+                Text(
+                  text = "×",
+                  fontSize = 15.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = palette.accent,
+                  modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onClearPendingUsedItem)
+                    .padding(horizontal = 4.dp),
+                )
+              }
+            }
             if (parsedChoices.isNotEmpty() || allowCustomTyping) {
               Column(
                 modifier = Modifier
@@ -760,6 +1018,7 @@ fun StoryScreen(
               }
             }
           }
+        }
         }
       }
     }

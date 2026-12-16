@@ -38,6 +38,8 @@ import com.echoesofchoice.app.data.ReaderStatsCalculator
 import com.echoesofchoice.app.data.SavedPdfResult
 import com.echoesofchoice.app.data.SettingsStore
 import com.echoesofchoice.app.data.StoryTurnCoordinator
+import com.echoesofchoice.app.engine.HubEngine
+import com.echoesofchoice.app.engine.HubOutcome
 import com.echoesofchoice.app.domain.CharacterState
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.PacingModel
@@ -293,6 +295,10 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     private set
 
   var customInputDraft by mutableStateOf("")
+  var pendingUsedItem by mutableStateOf<PocketItem?>(null)
+    private set
+  var hubFeedbackBanner by mutableStateOf<String?>(null)
+    private set
 
   init {
     refreshLibrary()
@@ -1411,11 +1417,81 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   fun insertItemIntoInput(item: PocketItem) {
-    val prefix = "[Using: ${item.name}] "
-    if (!customInputDraft.startsWith(prefix)) {
-      customInputDraft = prefix + customInputDraft
+    pendingUsedItem = item
+    if (backStack.lastOrNull() == AppScreen.PROFILE) {
+      backStack.removeAt(backStack.lastIndex)
     }
     currentScreen = AppScreen.STORY
+  }
+
+  fun clearPendingUsedItem() {
+    pendingUsedItem = null
+  }
+
+  fun clearHubFeedback() {
+    hubFeedbackBanner = null
+  }
+
+  fun triggerHubAction(actionId: String) {
+    val snap = activeSnapshot ?: return
+    if (isGenerating) return
+    when (val res = HubEngine.triggerAction(snap, actionId)) {
+      is HubOutcome.Blocked -> {
+        hubFeedbackBanner = res.reason
+      }
+      is HubOutcome.Updated -> {
+        hubFeedbackBanner = res.feedback.takeIf { it.isNotBlank() }
+        cloudRepo.cacheRunLocally(res.snapshot)
+        activeSnapshot = res.snapshot
+        refreshLibrary()
+      }
+      is HubOutcome.TriggerScene -> {
+        hubFeedbackBanner = res.feedback.takeIf { it.isNotBlank() }
+        cloudRepo.cacheRunLocally(res.snapshot)
+        activeSnapshot = res.snapshot
+        refreshLibrary()
+        submitTurnInternal(res.promptText, isCustomTyped = false, beginNextChapter = false)
+      }
+    }
+  }
+
+  fun goBackInHub() {
+    val snap = activeSnapshot ?: return
+    if (isGenerating) return
+    when (val res = HubEngine.goBack(snap)) {
+      is HubOutcome.Updated -> {
+        hubFeedbackBanner = null
+        cloudRepo.cacheRunLocally(res.snapshot)
+        activeSnapshot = res.snapshot
+        refreshLibrary()
+      }
+      is HubOutcome.Blocked -> {
+        hubFeedbackBanner = res.reason
+      }
+      else -> Unit
+    }
+  }
+
+  fun resumeHubAfterScene() {
+    val snap = activeSnapshot ?: return
+    if (isGenerating) return
+    val resumed = HubEngine.resumePausedHubAfterScene(snap)
+    hubFeedbackBanner = null
+    cloudRepo.cacheRunLocally(resumed)
+    activeSnapshot = resumed
+    refreshLibrary()
+  }
+
+  fun exitHubToNextChapter() {
+    val snap = activeSnapshot ?: return
+    if (isGenerating) return
+    val exitPrompt = HubEngine.buildExitActionText(snap)
+    val cleared = HubEngine.clearHubOnExit(snap)
+    hubFeedbackBanner = null
+    cloudRepo.cacheRunLocally(cleared)
+    activeSnapshot = cleared
+    refreshLibrary()
+    submitTurnInternal(exitPrompt, isCustomTyped = false, beginNextChapter = true)
   }
 
   fun beginNextChapter() {
@@ -1483,12 +1559,18 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     beginNextChapter: Boolean,
   ) {
     val snap = activeSnapshot ?: return
-    val trimmed = actionText.trim().let { if (isCustomTyped) it.take(MAX_CUSTOM_ACTION_CHARS) else it }
-    if (trimmed.isEmpty() || isGenerating) return
-    if (isCustomTyped && trimmed.count { it.isLetterOrDigit() } < 2) {
+    val baseTrimmed = actionText.trim().let { if (isCustomTyped) it.take(MAX_CUSTOM_ACTION_CHARS) else it }
+    if (baseTrimmed.isEmpty() || isGenerating) return
+    if (isCustomTyped && baseTrimmed.count { it.isLetterOrDigit() } < 2) {
       offlineBannerRetryable = false
       offlineErrorBanner = "Describe what your character says or does."
       return
+    }
+    val usedItem = pendingUsedItem
+    val trimmed = if (usedItem != null && !beginNextChapter) {
+      "[Using: ${usedItem.name}] $baseTrimmed"
+    } else {
+      baseTrimmed
     }
 
     if (snap.run.id == "orim_guide") {
@@ -1574,9 +1656,10 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
 
     offlineErrorBanner = null
     isGenerating = true
-    pendingActionEcho = if (!beginNextChapter && !trimmed.equals("Continue", ignoreCase = true)) trimmed else null
+    pendingActionEcho = if (!beginNextChapter && !baseTrimmed.equals("Continue", ignoreCase = true)) baseTrimmed else null
     streamingText = ""
     if (isCustomTyped) customInputDraft = ""
+    pendingUsedItem = null
 
     viewModelScope.launch {
       val buffer = StringBuilder()
@@ -1596,7 +1679,17 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
             }
           }
           is ServerTurnEvent.Completed -> {
-            val savedSnap = event.snapshot
+            val prevHub = activeSnapshot?.run?.activeHub
+            val isTerminal = event.snapshot.run.lifecycleState == RunLifecycleState.ENDING ||
+              event.snapshot.run.lifecycleState == RunLifecycleState.FINALE_PENDING ||
+              event.snapshot.run.lifecycleState == RunLifecycleState.COMPLETED
+            val savedSnap = if (isTerminal) {
+              event.snapshot.copy(run = event.snapshot.run.copy(activeHub = null))
+            } else if (event.snapshot.run.activeHub == null && prevHub != null) {
+              event.snapshot.copy(run = event.snapshot.run.copy(activeHub = prevHub))
+            } else {
+              event.snapshot
+            }
             cloudRepo.cacheRunLocally(savedSnap, event.turn)
             activeSnapshot = savedSnap
             activeTurns = db.getTurnsForAct(savedSnap.run.id, savedSnap.run.currentAct)

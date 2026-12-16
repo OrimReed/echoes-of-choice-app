@@ -391,8 +391,11 @@ fun HomeScreen(
         verticalArrangement = Arrangement.Center,
       ) {
         if (activeRuns.isNotEmpty()) {
-          val pagerState = rememberPagerState(pageCount = { activeRuns.size })
-          val current = activeRuns[pagerState.currentPage.coerceIn(0, activeRuns.lastIndex)]
+          val showAddSlot = activeRuns.size < MAX_ACTIVE_RUNS
+          val totalPages = activeRuns.size + if (showAddSlot) 1 else 0
+          val pagerState = rememberPagerState(pageCount = { totalPages })
+          val isAddPage = showAddSlot && pagerState.currentPage == activeRuns.size
+          val current = if (!isAddPage) activeRuns[pagerState.currentPage.coerceIn(0, activeRuns.lastIndex)] else null
 
           HorizontalPager(
             state = pagerState,
@@ -400,6 +403,50 @@ fun HomeScreen(
             pageSpacing = 18.dp,
             modifier = Modifier.fillMaxWidth(),
           ) { page ->
+            if (showAddSlot && page == activeRuns.size) {
+              // Ghost "+" New Story card when below MAX_ACTIVE_RUNS
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .height(272.dp)
+                  .clip(RoundedCornerShape(16.dp))
+                  .background(palette.card)
+                  .border(1.5.dp, palette.ink.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                  .clickable { selectedTab = 1 },
+                contentAlignment = Alignment.Center,
+              ) {
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                  modifier = Modifier.padding(20.dp),
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .size(46.dp)
+                      .clip(CircleShape)
+                      .background(palette.accent.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text(
+                      text = "+",
+                      fontSize = 26.sp,
+                      fontWeight = FontWeight.Medium,
+                      color = palette.accent,
+                    )
+                  }
+                  Text(
+                    text = "New Story",
+                    style = EchoesType.titleSerif.copy(fontSize = 18.sp),
+                    color = palette.ink,
+                  )
+                  Text(
+                    text = "${activeRuns.size} of $MAX_ACTIVE_RUNS active",
+                    fontSize = 12.sp,
+                    color = palette.inkMuted,
+                  )
+                }
+              }
+            } else {
             val run = activeRuns[page]
             val modeLabel = when (run.run.startMode) {
               com.echoesofchoice.app.domain.StartMode.STORY_SHELF -> "Featured Story"
@@ -460,15 +507,16 @@ fun HomeScreen(
                 )
               }
             }
+            }
           }
 
-          if (activeRuns.size > 1) {
+          if (totalPages > 1) {
             Spacer(Modifier.height(16.dp))
             Row(
               horizontalArrangement = Arrangement.spacedBy(7.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              repeat(activeRuns.size) { idx ->
+              repeat(totalPages) { idx ->
                 val isSelected = pagerState.currentPage == idx
                 Box(
                   modifier = Modifier
@@ -482,49 +530,89 @@ fun HomeScreen(
 
           Spacer(Modifier.height(18.dp))
 
-          Text(
-            text = current.run.title,
-            style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 27.sp),
-            color = palette.ink,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 32.dp),
-          )
-          Spacer(Modifier.height(5.dp))
-          val chLabel = current.run.chapterTitle.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
-          Text(
-            text = "As ${current.character.name} · Ch. ${current.run.currentAct}$chLabel",
-            fontSize = 13.5.sp,
-            color = palette.inkMuted,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 32.dp),
-          )
-
-          Spacer(Modifier.height(22.dp))
-
-          Box(
-            modifier = Modifier
-              .clip(CircleShape)
-              .background(palette.accent)
-              .clickable { onResumeRun(current) }
-              .padding(horizontal = 44.dp, vertical = 14.dp),
-            contentAlignment = Alignment.Center,
-          ) {
+          if (current != null) {
             Text(
-              text = "Continue",
-              fontSize = 15.5.sp,
-              fontWeight = FontWeight.Bold,
-              color = palette.onAccent,
+              text = current.run.title,
+              style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 27.sp),
+              color = palette.ink,
+              textAlign = TextAlign.Center,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.padding(horizontal = 32.dp),
             )
+            Spacer(Modifier.height(5.dp))
+            val chLabel = current.run.chapterTitle.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+            Text(
+              text = "As ${current.character.name} · Ch. ${current.run.currentAct}$chLabel",
+              fontSize = 13.5.sp,
+              color = palette.inkMuted,
+              textAlign = TextAlign.Center,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.padding(horizontal = 32.dp),
+            )
+
+            Spacer(Modifier.height(22.dp))
+
+            Box(
+              modifier = Modifier
+                .clip(CircleShape)
+                .background(palette.accent)
+                .clickable { onResumeRun(current) }
+                .padding(horizontal = 44.dp, vertical = 14.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = "Continue",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.onAccent,
+              )
+            }
+          } else {
+            Text(
+              text = "Pick your next tale",
+              style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 27.sp),
+              color = palette.ink,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.padding(horizontal = 32.dp),
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+              text = "Browse Featured books or start a custom world",
+              fontSize = 13.5.sp,
+              color = palette.inkMuted,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.padding(horizontal = 32.dp),
+            )
+
+            Spacer(Modifier.height(22.dp))
+
+            Box(
+              modifier = Modifier
+                .clip(CircleShape)
+                .background(palette.accent)
+                .clickable { selectedTab = 1 }
+                .padding(horizontal = 40.dp, vertical = 14.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = "Browse Explore",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.onAccent,
+              )
+            }
           }
 
           Spacer(Modifier.height(14.dp))
 
           Text(
-            text = if (activeRuns.size > 1) "Manage ${activeRuns.size} active stories" else "Manage story",
+            text = when {
+              activeRuns.size >= MAX_ACTIVE_RUNS -> "Manage active stories (${activeRuns.size}/$MAX_ACTIVE_RUNS max)"
+              activeRuns.size > 1 -> "Manage ${activeRuns.size} active stories"
+              else -> "Manage story"
+            },
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = palette.inkMuted,

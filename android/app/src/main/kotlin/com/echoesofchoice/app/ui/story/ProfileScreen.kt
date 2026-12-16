@@ -394,7 +394,6 @@ fun ProfileScreen(
                     modifier = Modifier
                       .clickable {
                         onUseItem(item)
-                        onBack()
                       }
                       .padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
                   )

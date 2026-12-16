@@ -39,6 +39,81 @@ enum class ThreadStatus { OPEN, RESOLVED, EXPIRED }
 enum class BeatType { DIALOGUE_ACTION, INTERNAL_MONOLOGUE, CONTINUE_BEAT, SPATIAL_NAV, FLASHBACK }
 
 @Serializable
+enum class HubMode { NONE, CHAPTER, PERMANENT }
+
+@Serializable
+enum class HubActionType { MOVE, STOCK, PREP, WORK, REST, SCENE }
+
+@Serializable
+data class HubActionItem(
+  val id: String,
+  val type: HubActionType,
+  val label: String,
+  val subtitle: String = "",
+  val targetNodeId: String = "",
+  val itemId: String = "",
+  val itemDescription: String = "",
+  val itemType: PocketItemType = PocketItemType.UNIQUE,
+  val usesRemaining: Int? = null,
+  val price: Int = 0,
+  val rewardCurrency: Int = 0,
+  val statName: String = "",
+  val statDelta: Int = 0,
+  val healthDelta: Int = 0,
+  val timeCost: Int = 0,
+  val maxUses: Int? = null,
+  val usedCount: Int = 0,
+  val oneTime: Boolean = false,
+  val done: Boolean = false,
+  val roadEventChance: Float = 0f,
+)
+
+@Serializable
+data class HubNode(
+  val id: String,
+  val parentId: String? = null,
+  val tag: String = "",
+  val title: String,
+  val prose: String = "",
+  val isHomeBase: Boolean = false,
+  val actions: List<HubActionItem> = emptyList(),
+)
+
+@Serializable
+data class HubMilestone(
+  val id: String,
+  val triggerAtTimeRemaining: Int,
+  val title: String,
+  val promptContext: String,
+  val triggered: Boolean = false,
+)
+
+@Serializable
+data class HubState(
+  val hubId: String,
+  val mode: HubMode = HubMode.CHAPTER,
+  val title: String,
+  val timeRemaining: Int = 0,
+  val timeMax: Int = 0,
+  val timeUnit: String = "Days",
+  val currencyName: String = "",
+  val workEarnedCount: Int = 0,
+  val workCap: Int = 3,
+  val periodicIntervalDays: Int = 0,
+  val lastPeriodicTickTime: Int = 0,
+  val periodicIncome: Int = 0,
+  val periodicSummary: String = "",
+  val currentNodeId: String,
+  val pendingDestinationId: String? = null,
+  val exitLabel: String = "Move On",
+  val isPaused: Boolean = false,
+  val pocketLimit: Int = 5,
+  val visitedSummary: List<String> = emptyList(),
+  val nodes: List<HubNode> = emptyList(),
+  val milestones: List<HubMilestone> = emptyList(),
+)
+
+@Serializable
 data class ConditionMeter(
   val id: String,
   val label: String,
@@ -150,6 +225,7 @@ data class StoryRun(
   val protagonistFate: String = "",
   val castFates: List<CastFate> = emptyList(),
   val sagaBookNumber: Int = 1,
+  val activeHub: HubState? = null,
 )
 
 @Serializable
