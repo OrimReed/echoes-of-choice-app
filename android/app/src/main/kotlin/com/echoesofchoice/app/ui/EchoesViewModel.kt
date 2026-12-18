@@ -42,7 +42,6 @@ import com.echoesofchoice.app.engine.HubEngine
 import com.echoesofchoice.app.engine.HubOutcome
 import com.echoesofchoice.app.domain.CharacterState
 import com.echoesofchoice.app.domain.FullSaveSnapshot
-import com.echoesofchoice.app.domain.PacingModel
 import com.echoesofchoice.app.domain.PocketItem
 import com.echoesofchoice.app.domain.RunLifecycleState
 import com.echoesofchoice.app.domain.StakesMode
@@ -206,7 +205,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
 
   var pendingStoryName by mutableStateOf("")
     private set
-  var pendingStoryPronouns by mutableStateOf("They/Them")
+  var pendingStoryPronouns by mutableStateOf("He/Him")
     private set
   var pendingStoryStakes by mutableStateOf(StakesMode.STANDARD)
     private set
@@ -924,7 +923,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   fun openStoryCover(book: FeaturedBookSummary) {
     selectedCoverBook = book
     pendingStoryName = lastPlayerName
-    pendingStoryPronouns = lastPronouns.ifBlank { "They/Them" }
+    pendingStoryPronouns = if (lastPronouns.startsWith("She", ignoreCase = true)) "She/Her" else "He/Him"
     pendingStoryStakes = StakesMode.STANDARD
     pendingStoryLength = book.defaultStoryLength
     pendingStoryLoveInterest = "WOMAN"
@@ -1219,7 +1218,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     genres: List<String>,
     storyLength: StoryLength,
     isWildcard: Boolean,
-    pronouns: String = lastPronouns.ifBlank { "They/Them" },
+    pronouns: String = if (lastPronouns.startsWith("She", ignoreCase = true)) "She/Her" else "He/Him",
     stakesMode: StakesMode = StakesMode.STANDARD,
     replaceRunId: String? = null,
   ) {
@@ -1245,7 +1244,6 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
         title = if (isWildcard) "Unwritten Fate" else "Custom Tale",
         premise = pitch.ifBlank { "An unexpected turn in a place where choices linger." },
         startMode = if (isWildcard) StartMode.WILDCARD else StartMode.CUSTOM_TALE,
-        pacingModel = PacingModel.PLAYER_PACED,
         stakesMode = stakesMode,
         storyLength = storyLength,
         intensity = settings.intensity,
@@ -1255,7 +1253,6 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       pocket = emptyList(),
       openThreads = emptyList(),
       actSummaries = emptyList(),
-      notebook = emptyList(),
     )
     customPrologueGenre = genres.firstOrNull()?.takeIf { it.isNotBlank() } ?: if (isWildcard) "Wildcard" else "Original"
     customPrologueCta = "Step Inside"
@@ -1397,7 +1394,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     val needsSkillSetup = snapshot.run.startMode != StartMode.STORY_SHELF &&
       snapshot.run.turnCountInScene == 0 &&
       activeTurns.size <= 1 &&
-      snapshot.character.skills.filter { it.opposingSkill == null }.all { it.value == 0 } &&
+      snapshot.character.skills.all { it.value == 0 } &&
       pendingChapterTransition == null
     currentScreen = when {
       snapshot.run.lifecycleState == RunLifecycleState.COMPLETED -> AppScreen.EPILOGUE

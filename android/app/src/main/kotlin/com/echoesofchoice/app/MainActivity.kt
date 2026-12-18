@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
             if (isFromCustom && snap != null) {
               SkillBuildScreen(
                 storyTitle = snap.run.title,
-                skillNames = snap.character.skills.filter { it.opposingSkill == null }.map { it.name },
+                skillNames = snap.character.skills.map { it.name },
                 recommendedPoints = emptyMap(),
                 skillDescriptions = snap.run.skillDescriptions,
                 isSubmitting = vm.isGenerating,

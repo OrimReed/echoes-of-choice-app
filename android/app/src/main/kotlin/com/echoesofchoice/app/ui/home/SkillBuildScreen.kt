@@ -41,7 +41,7 @@ import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 import kotlin.random.Random
 
 private const val SKILL_FLOOR = 0
-private const val SKILL_CAP = 40
+private const val SKILL_CAP = 30
 private const val SKILL_POOL = 60
 private const val SKILL_STEP = 5
 

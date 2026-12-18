@@ -59,7 +59,7 @@ fun ProfileScreen(
   val hideNumbers = numberVisibility == NumberVisibility.KEEP_HIDDEN
   val metNpcs = snapshot.npcs.filter { it.hasMet }
   val hasCurrency = !character.currencyName.isNullOrBlank() && character.currencyBalance > 0
-  val coreSkills = character.skills.filter { it.opposingSkill.isNullOrBlank() }
+  val coreSkills = character.skills
   val skillDescs = remember(snapshot.run.skillDescriptions, coreSkills) {
     val fallback = FeaturedBookCatalog.defaultSkillDescriptions(coreSkills.map { it.name })
     coreSkills.associate { s ->
@@ -405,12 +405,10 @@ fun ProfileScreen(
         item { Spacer(Modifier.height(16.dp)) }
       }
     } else {
-      val hasNotes = snapshot.run.notesLabel.isNotBlank() && snapshot.notebook.isNotEmpty()
       val hasAnyWorldInfo = metNpcs.isNotEmpty() ||
         snapshot.run.activeClocks.isNotEmpty() ||
         snapshot.run.domains.isNotEmpty() ||
-        snapshot.run.knownPlaces.isNotEmpty() ||
-        hasNotes
+        snapshot.run.knownPlaces.isNotEmpty()
 
       LazyColumn(
         modifier = Modifier
@@ -626,39 +624,6 @@ fun ProfileScreen(
                       color = palette.inkMuted,
                     )
                   }
-                }
-              }
-            }
-          }
-        }
-
-        // 5. Era-adapted Notes
-        if (hasNotes) {
-          item {
-            if (metNpcs.isNotEmpty() ||
-              snapshot.run.activeClocks.isNotEmpty() ||
-              snapshot.run.domains.isNotEmpty() ||
-              snapshot.run.knownPlaces.isNotEmpty()
-            ) {
-              HorizontalDivider(color = hairline)
-              Spacer(Modifier.height(18.dp))
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-              SectionLabel(snapshot.run.notesLabel.uppercase())
-              snapshot.notebook.forEach { entry ->
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                  Text(
-                    text = entry.title,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.ink,
-                  )
-                  Text(
-                    text = entry.content,
-                    fontSize = 13.5.sp,
-                    lineHeight = 19.sp,
-                    color = palette.inkMuted,
-                  )
                 }
               }
             }

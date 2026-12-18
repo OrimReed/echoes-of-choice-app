@@ -186,6 +186,8 @@ data class DevDashboardData(
   val wildcardStoriesCount: Int = 0,
   val totalKeys: Int = 0,
   val healthyKeys: Int = 0,
+  val openRouterBalanceUsd: Double? = null,
+  val openRouterUsedUsd: Double? = null,
   val topBooks: List<DevBookStat> = emptyList(),
   val bookFunnel: List<DevBookFunnel> = emptyList(),
   val dailyTurns7d: List<DevDailyTurns> = emptyList(),
@@ -989,6 +991,8 @@ class SupabaseAiClient(
       wildcardStoriesCount = m.optInt("wildcardStoriesCount", 0),
       totalKeys = m.optInt("totalKeys", 0),
       healthyKeys = m.optInt("healthyKeys", 0),
+      openRouterBalanceUsd = if (m.has("openRouterBalanceUsd") && !m.isNull("openRouterBalanceUsd")) m.optDouble("openRouterBalanceUsd") else null,
+      openRouterUsedUsd = if (m.has("openRouterUsedUsd") && !m.isNull("openRouterUsedUsd")) m.optDouble("openRouterUsedUsd") else null,
       topBooks = buildList {
         for (i in 0 until booksArr.length()) {
           val o = booksArr.optJSONObject(i) ?: continue

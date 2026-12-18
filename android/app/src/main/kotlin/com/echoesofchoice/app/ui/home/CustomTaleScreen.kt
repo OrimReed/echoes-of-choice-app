@@ -54,7 +54,7 @@ import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 @Composable
 fun CustomTaleScreen(
   initialName: String = "",
-  initialPronouns: String = "They/Them",
+  initialPronouns: String = "He/Him",
   onBack: () -> Unit,
   onStart: (
     playerName: String,
@@ -67,7 +67,7 @@ fun CustomTaleScreen(
 ) {
   var step by remember { mutableIntStateOf(0) }
   var playerName by remember { mutableStateOf(initialName) }
-  var pronouns by remember { mutableStateOf(initialPronouns.ifBlank { "They/Them" }) }
+  var pronouns by remember { mutableStateOf(if (initialPronouns.startsWith("She", ignoreCase = true)) "She/Her" else "He/Him") }
   var storySpark by remember { mutableStateOf("") }
   var storyLength by remember { mutableStateOf(StoryLength.FULL) }
   var stakesMode by remember { mutableStateOf(StakesMode.STANDARD) }
@@ -315,7 +315,7 @@ fun CustomTaleScreen(
               color = palette.inkMuted,
             )
             EchoesSegmentedBar(
-              options = listOf("He/Him" to "He / Him", "She/Her" to "She / Her", "They/Them" to "They / Them"),
+              options = listOf("He/Him" to "He / Him", "She/Her" to "She / Her"),
               selected = pronouns,
               onSelect = { pronouns = it },
             )

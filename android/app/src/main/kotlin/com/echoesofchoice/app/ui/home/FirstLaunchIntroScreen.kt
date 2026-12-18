@@ -188,7 +188,7 @@ fun FirstLaunchIntroScreen(
                 color = palette.inkMuted,
                 modifier = Modifier
                   .clickable {
-                    onComplete("", emptyList(), "", "They/Them", false)
+                    onComplete("", emptyList(), "", "He/Him", false)
                   }
                   .padding(vertical = 4.dp),
               )

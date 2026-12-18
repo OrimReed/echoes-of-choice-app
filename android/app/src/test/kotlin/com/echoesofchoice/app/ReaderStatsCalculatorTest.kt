@@ -4,7 +4,6 @@ import com.echoesofchoice.app.data.ReaderStatsCalculator
 import com.echoesofchoice.app.domain.CharacterState
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.NpcEntity
-import com.echoesofchoice.app.domain.PacingModel
 import com.echoesofchoice.app.domain.PocketItem
 import com.echoesofchoice.app.domain.PocketItemType
 import com.echoesofchoice.app.domain.RunLifecycleState
@@ -36,7 +35,6 @@ class ReaderStatsCalculatorTest {
       title = "Story $id",
       premise = "Premise",
       startMode = startMode,
-      pacingModel = PacingModel.MILESTONE_BEATS,
       stakesMode = stakesMode,
       storyLength = storyLength,
       currentAct = currentAct,
@@ -58,7 +56,6 @@ class ReaderStatsCalculatorTest {
     },
     openThreads = emptyList(),
     actSummaries = emptyList(),
-    notebook = emptyList(),
   )
 
   @Test

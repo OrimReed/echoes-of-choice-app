@@ -5,7 +5,6 @@ import com.echoesofchoice.app.domain.BeatType
 import com.echoesofchoice.app.domain.CharacterState
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.NpcEntity
-import com.echoesofchoice.app.domain.PacingModel
 import com.echoesofchoice.app.domain.SkillEntry
 import com.echoesofchoice.app.domain.StakesMode
 import com.echoesofchoice.app.domain.StartMode
@@ -158,9 +157,7 @@ object FeaturedBookCatalog {
         "Step straight into the Library when you are ready",
       ),
       startMode = StartMode.STORY_SHELF,
-      pacingModel = PacingModel.EPISODIC,
       stakesMode = StakesMode.STANDARD,
-      notesLabel = "",
       voiceCard = "",
       lastUpdatedAtMs = System.currentTimeMillis(),
     )
@@ -198,7 +195,6 @@ object FeaturedBookCatalog {
       pocket = emptyList(),
       openThreads = emptyList(),
       actSummaries = emptyList(),
-      notebook = emptyList(),
     ) to opening
   }
 }

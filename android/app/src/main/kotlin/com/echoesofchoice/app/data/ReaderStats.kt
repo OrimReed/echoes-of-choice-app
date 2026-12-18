@@ -44,7 +44,7 @@ object ReaderStatsCalculator {
     var hasNightTurn = false
 
     for (snap in nonGuideRuns) {
-      val turns = turnsByRunId[snap.run.id].orEmpty().ifEmpty { snap.archivedTurns }
+      val turns = turnsByRunId[snap.run.id].orEmpty()
       totalPages += turns.size
       for (i in turns.indices) {
         val turn = turns[i]

@@ -6,19 +6,10 @@ import kotlinx.serialization.Serializable
 enum class StartMode { STORY_SHELF, CUSTOM_TALE, WILDCARD }
 
 @Serializable
-enum class PacingModel { EPISODIC, PLAYER_PACED, MILESTONE_BEATS }
-
-@Serializable
 enum class StakesMode { CASUAL, STANDARD, UNFORGIVING }
 
 @Serializable
 enum class StoryLength { SHORT, FULL, EPIC }
-
-@Serializable
-enum class EpilogueLens { CHRONICLE, SNAPSHOT, OBSERVER }
-
-@Serializable
-enum class RhythmPhase { OPENING, ESCALATION, RESPITE, READY_TO_LAND }
 
 @Serializable
 enum class StoryIntensity { MILD, STANDARD, MATURE }
@@ -27,16 +18,13 @@ enum class StoryIntensity { MILD, STANDARD, MATURE }
 enum class RunLifecycleState { ACTIVE, FINALE_PENDING, ENDING, COMPLETED }
 
 @Serializable
-enum class CombatPosition { UPPER_HAND, EVEN, CORNERED, DISARMED }
-
-@Serializable
 enum class PocketItemType { UNIQUE, CONSUMABLE, FAVOR }
 
 @Serializable
 enum class ThreadStatus { OPEN, RESOLVED, EXPIRED }
 
 @Serializable
-enum class BeatType { DIALOGUE_ACTION, INTERNAL_MONOLOGUE, CONTINUE_BEAT, SPATIAL_NAV, FLASHBACK }
+enum class BeatType { DIALOGUE_ACTION, CONTINUE_BEAT }
 
 @Serializable
 enum class HubMode { NONE, CHAPTER, PERMANENT }
@@ -122,20 +110,6 @@ data class ConditionMeter(
 )
 
 @Serializable
-data class Storylet(
-  val id: String,
-  val actMin: Int = 1,
-  val triggerHint: String,
-  val objective: String,
-  val triggered: Boolean = false,
-  val minSceneInAct: Int = 1,
-  val minTurnInScene: Int = 0,
-  val expiresAfterAct: Int? = null,
-  val requiredNpcId: String? = null,
-  val priority: Int = 1,
-)
-
-@Serializable
 data class ChapterBeat(
   val chapter: Int,
   val label: String = "",
@@ -170,6 +144,7 @@ data class DomainHeadline(
   val forceCount: Int = 0,
   val morale: Int = 55,
   val moraleLabel: String = "Steady",
+  val trackSupplies: Boolean = false,
   val suppliesDays: Int = 0,
   val alerts: List<String> = emptyList(),
 )
@@ -191,18 +166,11 @@ data class StoryRun(
   val chapterSpine: List<ChapterBeat> = emptyList(),
   val skillDescriptions: Map<String, String> = emptyMap(),
   val startMode: StartMode,
-  val pacingModel: PacingModel,
   val stakesMode: StakesMode,
   val storyLength: StoryLength = StoryLength.FULL,
-  val epilogueLens: EpilogueLens = EpilogueLens.CHRONICLE,
   val intensity: StoryIntensity = StoryIntensity.STANDARD,
-  val notesLabel: String = "Notes", // "Notes", "Scrolls", or "" if hidden
-  val primaryRelationLabel: String = "Warmth",
-  val secondaryRelationLabel: String = "Trust",
   val currentAct: Int = 1,
   val chapterTitle: String = "",
-  val rhythmPhase: RhythmPhase = RhythmPhase.OPENING,
-  val chapterTension: Int = 4,
   val sceneCountInAct: Int = 1,
   val turnCountInScene: Int = 0,
   val lifecycleState: RunLifecycleState = RunLifecycleState.ACTIVE,
@@ -210,9 +178,6 @@ data class StoryRun(
   val timeLabel: String = "",
   val voiceCard: String = "",
   val presentNpcIds: List<String> = emptyList(),
-  val pressureClocks: Map<String, Int> = emptyMap(),
-  val worldCodex: Map<String, String> = emptyMap(),
-  val storylets: List<Storylet> = emptyList(),
   val endingTitle: String = "",
   val echoesHighlights: List<String> = emptyList(),
   val chapterAnchor: String = "",
@@ -227,6 +192,7 @@ data class StoryRun(
   val sagaBookNumber: Int = 1,
   val currentLocation: String = "",
   val activeHub: HubState? = null,
+  val authorChapterCount: Int? = null,
 )
 
 @Serializable
@@ -239,20 +205,14 @@ data class OpposedTrait(
 @Serializable
 data class SkillEntry(
   val name: String,
-  val value: Int = 22, // Hosted Games standard: 20-25% baseline
-  val opposingSkill: String? = null,
+  val value: Int = 22,
 )
 
 @Serializable
 data class CharacterState(
   val name: String,
   val pronouns: String = "",
-  val bodyBoxes: Int = 4,
-  val maxBodyBoxes: Int = 4,
-  val nerveBoxes: Int = 4,
-  val maxNerveBoxes: Int = 4,
   val conditionMeters: List<ConditionMeter> = emptyList(),
-  val combatPosition: CombatPosition = CombatPosition.EVEN,
   val currencyName: String? = null,
   val currencyBalance: Int = 0,
   val conditions: List<String> = emptyList(),
@@ -276,7 +236,6 @@ data class NpcEntity(
   val needsSpaceUntilScene: Int = 0,
   val needsSpaceTurnsLeft: Int = 0,
   val promises: List<String> = emptyList(),
-  val knowledgeFlags: Set<String> = emptySet(),
   val coreMemories: List<String> = emptyList(), // Pinned defining moments (never rotated out)
   val topMemories: List<String> = emptyList(), // Recent beats capped at 4
   val relationshipNote: String = "", // Internal Story Master note
@@ -324,14 +283,6 @@ data class TurnRecord(
 )
 
 @Serializable
-data class NotebookEntry(
-  val id: String,
-  val title: String,
-  val content: String,
-  val actNumber: Int,
-)
-
-@Serializable
 data class FullSaveSnapshot(
   val run: StoryRun,
   val character: CharacterState,
@@ -339,6 +290,4 @@ data class FullSaveSnapshot(
   val pocket: List<PocketItem>,
   val openThreads: List<OpenThread>,
   val actSummaries: List<ActSummary>,
-  val notebook: List<NotebookEntry>,
-  val archivedTurns: List<TurnRecord> = emptyList(),
 )

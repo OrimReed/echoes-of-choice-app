@@ -5,7 +5,6 @@ import com.echoesofchoice.app.domain.ClockSummary
 import com.echoesofchoice.app.domain.DomainHeadline
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.OpposedTrait
-import com.echoesofchoice.app.domain.PacingModel
 import com.echoesofchoice.app.domain.PlaceSummary
 import com.echoesofchoice.app.domain.RunLifecycleState
 import com.echoesofchoice.app.domain.SkillEntry
@@ -30,7 +29,6 @@ class ModelsSerializationTest {
         title = "Iron and Silver",
         premise = "Mercenary chronicle in the Border Marches.",
         startMode = StartMode.STORY_SHELF,
-        pacingModel = PacingModel.EPISODIC,
         stakesMode = com.echoesofchoice.app.domain.StakesMode.STANDARD,
         storyLength = StoryLength.EPIC,
         knownPlaces = listOf(
@@ -64,15 +62,12 @@ class ModelsSerializationTest {
       pocket = emptyList(),
       openThreads = emptyList(),
       actSummaries = emptyList(),
-      notebook = emptyList(),
     )
 
     val encoded = json.encodeToString(snapshot)
     val decoded = json.decodeFromString<FullSaveSnapshot>(encoded)
 
     assertEquals("Oscar", decoded.character.name)
-    assertEquals(4, decoded.character.bodyBoxes)
-    assertEquals(4, decoded.character.nerveBoxes)
     assertEquals(StoryLength.EPIC, decoded.run.storyLength)
     assertEquals(1, decoded.run.knownPlaces.size)
     assertEquals("Korsen Ridge", decoded.run.knownPlaces.first().name)
@@ -95,7 +90,6 @@ class ModelsSerializationTest {
         title = "Legacy Run",
         premise = "Premise",
         startMode = StartMode.CUSTOM_TALE,
-        pacingModel = PacingModel.PLAYER_PACED,
         stakesMode = com.echoesofchoice.app.domain.StakesMode.STANDARD,
         lifecycleState = RunLifecycleState.FINALE_PENDING,
       ),
@@ -104,7 +98,6 @@ class ModelsSerializationTest {
       pocket = emptyList(),
       openThreads = emptyList(),
       actSummaries = emptyList(),
-      notebook = emptyList(),
     )
     val encoded = json.encodeToString(snap)
     val decoded = json.decodeFromString<FullSaveSnapshot>(encoded)
@@ -123,5 +116,50 @@ class ModelsSerializationTest {
     assertEquals("", legacyDecoded.run.epilogueProse)
     assertTrue(legacyDecoded.character.traits.isEmpty())
     assertTrue(legacyDecoded.character.selfImpressions.isEmpty())
+  }
+
+  @Test
+  fun v8SaveWithDeletedZombieFieldsDeserializesCleanlyInV9() {
+    val legacyV8Json = """
+      {
+        "run": {
+          "id": "old_v8_run",
+          "title": "Old Save",
+          "premise": "Testing v8.1.0 compatibility",
+          "startMode": "STORY_SHELF",
+          "pacingModel": "EPISODIC",
+          "epilogueLens": "CHRONICLE",
+          "notesLabel": "Scrolls",
+          "primaryRelationLabel": "Warmth",
+          "secondaryRelationLabel": "Trust",
+          "rhythmPhase": "OPENING",
+          "chapterTension": 4,
+          "pressureClocks": {"storm": 2},
+          "worldCodex": {"city": "North"},
+          "storylets": [],
+          "stakesMode": "STANDARD"
+        },
+        "character": {
+          "name": "Aria",
+          "bodyBoxes": 4,
+          "maxBodyBoxes": 4,
+          "nerveBoxes": 4,
+          "maxNerveBoxes": 4,
+          "combatPosition": "EVEN",
+          "skills": [{"name": "Observation", "value": 28, "opposingSkill": null}]
+        },
+        "npcs": [{"id": "n1", "name": "Sam", "role": "Friend", "voiceTag": "Warm", "personalGoal": "Help", "knowledgeFlags": ["k1"]}],
+        "pocket": [],
+        "openThreads": [],
+        "actSummaries": [],
+        "notebook": [],
+        "archivedTurns": []
+      }
+    """.trimIndent()
+    val decoded = json.decodeFromString<FullSaveSnapshot>(legacyV8Json)
+    assertEquals("old_v8_run", decoded.run.id)
+    assertEquals("Aria", decoded.character.name)
+    assertEquals(28, decoded.character.skills.first().value)
+    assertEquals("Sam", decoded.npcs.first().name)
   }
 }

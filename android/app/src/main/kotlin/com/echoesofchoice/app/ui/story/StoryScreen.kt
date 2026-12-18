@@ -143,7 +143,7 @@ fun StoryScreen(
   BackHandler(enabled = isHubActive && hubParent != null) {
     onHubBack()
   }
-  val allowCustomTyping = !isContinueOnly && !isEnding && !isGenerating && (latestTurn?.allowCustomInput != false)
+  val allowCustomTyping = !isEnding && !isGenerating && (latestTurn?.allowCustomInput != false)
   var showQuickReaderSheet by remember { mutableStateOf(false) }
   var showFlagDialog by remember { mutableStateOf(false) }
   var flagDraft by remember { mutableStateOf("") }
@@ -719,24 +719,88 @@ fun StoryScreen(
         } else if (isContinueOnly) {
           val rawContinue = latestTurn.choices.firstOrNull()?.trim().orEmpty()
           val continueLabel = if (rawContinue.isNotBlank() && rawContinue.split(" ").size <= 3) rawContinue else "Continue"
-          Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(palette.accent)
-              .clickable {
-                fireHaptic()
-                onSelectChoice(continueLabel)
+          var showContinueCustom by remember(latestTurn.id) { mutableStateOf(customInput.isNotBlank()) }
+          LaunchedEffect(customInput) {
+            if (customInput.isNotBlank()) showContinueCustom = true
+          }
+          BackHandler(enabled = allowCustomTyping && showContinueCustom) {
+            showContinueCustom = false
+          }
+          val canSubmitContinueCustom = allowCustomTyping && customInput.count { it.isLetterOrDigit() } >= 2
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.accent)
+                .clickable {
+                  fireHaptic()
+                  if (showContinueCustom && canSubmitContinueCustom) {
+                    onSubmitCustom(customInput.trim())
+                  } else {
+                    onSelectChoice(continueLabel)
+                  }
+                }
+                .padding(vertical = 15.dp, horizontal = 16.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = if (showContinueCustom && canSubmitContinueCustom) "Send action" else continueLabel,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.onAccent,
+              )
+            }
+            if (allowCustomTyping) {
+              if (!showContinueCustom) {
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, palette.ink.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                    .clickable { showContinueCustom = true }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = "Or do or say something instead...",
+                    fontSize = 13.sp,
+                    color = palette.inkMuted,
+                  )
+                }
+              } else {
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.card)
+                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                  BasicTextField(
+                    value = customInput,
+                    onValueChange = onCustomInputChange,
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .focusRequester(inputFocusRequester),
+                    textStyle = TextStyle(fontSize = 14.sp, color = palette.ink),
+                    cursorBrush = SolidColor(palette.accent),
+                    singleLine = false,
+                    maxLines = 3,
+                    decorationBox = { inner ->
+                      if (customInput.isEmpty()) {
+                        Text(
+                          text = "Describe what you do or say instead...",
+                          fontSize = 13.5.sp,
+                          color = palette.inkMuted.copy(alpha = 0.65f),
+                        )
+                      }
+                      inner()
+                    },
+                  )
+                }
               }
-              .padding(vertical = 15.dp, horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(
-              text = continueLabel,
-              fontSize = 15.5.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = palette.onAccent,
-            )
+            }
           }
         } else {
           var selectedChoiceIndex by remember(latestTurn.id) { mutableStateOf<Int?>(null) }

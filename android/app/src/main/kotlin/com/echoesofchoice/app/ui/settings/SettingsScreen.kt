@@ -79,7 +79,7 @@ fun SettingsScreen(
   ageTier: String = "ADULT_18_PLUS",
   preferredGenres: List<String> = emptyList(),
   defaultPlayerName: String = "",
-  defaultPronouns: String = "They / Them",
+  defaultPronouns: String = "He/Him",
   onSavePreferences: (String, List<String>, String, String) -> Unit = { _, _, _, _ -> },
   onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
   onReplayGuide: () -> Unit,

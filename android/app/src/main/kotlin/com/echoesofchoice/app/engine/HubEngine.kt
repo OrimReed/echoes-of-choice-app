@@ -275,13 +275,14 @@ object HubEngine {
       visitedSummary = (curHub.visitedSummary + "Rested at ${node.title}").distinct(),
     )
     val updatedMeters = afterTimeSnap.character.conditionMeters.map { meter ->
-      val recover = action.healthDelta.coerceAtLeast(1)
-      meter.copy(current = (meter.current + recover).coerceAtMost(meter.max))
+      if (action.healthDelta > 0) {
+        meter.copy(current = (meter.current + action.healthDelta).coerceAtMost(meter.max))
+      } else {
+        meter.copy(current = meter.max)
+      }
     }
     val updatedSnap = afterTimeSnap.copy(
       character = afterTimeSnap.character.copy(
-        bodyBoxes = afterTimeSnap.character.maxBodyBoxes,
-        nerveBoxes = afterTimeSnap.character.maxNerveBoxes,
         conditions = emptyList(),
         conditionMeters = updatedMeters,
       ),

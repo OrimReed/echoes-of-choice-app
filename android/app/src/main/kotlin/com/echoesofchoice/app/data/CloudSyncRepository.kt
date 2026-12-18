@@ -17,7 +17,7 @@ class CloudSyncRepository(
   private val syncJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
   fun cacheRunLocally(snapshot: FullSaveSnapshot, turn: TurnRecord? = null) {
-    db.saveSnapshot(snapshot.copy(archivedTurns = emptyList()))
+    db.saveSnapshot(snapshot)
     if (turn != null) {
       db.appendTurn(snapshot.run.id, turn)
     }
@@ -43,7 +43,7 @@ class CloudSyncRepository(
         continue
       }
       if (localSnap == null || cloudSnap.run.lastUpdatedAtMs > localSnap.run.lastUpdatedAtMs) {
-        db.saveSnapshot(cloudSnap.copy(archivedTurns = emptyList()))
+        db.saveSnapshot(cloudSnap)
         val turns = aiClient.fetchStoryTurns(session.accessToken, cloudSnap.run.id, onRefreshToken)
         turns.forEach { turn -> db.appendTurn(cloudSnap.run.id, turn) }
         if (isNewActive) currentActiveCount += 1
@@ -60,7 +60,7 @@ class CloudSyncRepository(
   ): FullSaveSnapshot? {
     if (runId == "orim_guide") return null
     val fresh = aiClient.fetchSingleCloudSave(session.accessToken, runId, onRefreshToken) ?: return null
-    db.saveSnapshot(fresh.copy(archivedTurns = emptyList()))
+    db.saveSnapshot(fresh)
     return fresh
   }
 

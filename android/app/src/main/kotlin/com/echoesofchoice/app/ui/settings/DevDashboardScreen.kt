@@ -471,12 +471,29 @@ fun DevDashboardScreen(
                         .clip(CircleShape)
                         .background(if (unhealthyKeysCount == 0) Color(0xFF2E7D32) else Color(0xFFC62828)),
                     )
-                    Text(
-                      text = "${data.healthyKeys}/${data.totalKeys} Keys Healthy",
-                      fontSize = 13.5.sp,
-                      fontWeight = FontWeight.SemiBold,
-                      color = palette.ink,
-                    )
+                    val paidCount = data.keys.count { it.provider.equals("OPENROUTER", ignoreCase = true) || it.tier.equals("PAID", ignoreCase = true) }
+                    val freeCount = (data.totalKeys - paidCount).coerceAtLeast(0)
+                    val healthHeadline = if (unhealthyKeysCount == 0) {
+                      "All AI keys healthy"
+                    } else {
+                      "$unhealthyKeysCount of ${data.totalKeys} AI keys cooling down"
+                    }
+                    val balancePart = data.openRouterBalanceUsd?.let {
+                      " · Balance $" + String.format(Locale.US, "%.2f", it)
+                    } ?: ""
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                      Text(
+                        text = healthHeadline,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.ink,
+                      )
+                      Text(
+                        text = "$paidCount Paid (OpenRouter) · $freeCount Free (Gemini)$balancePart",
+                        fontSize = 11.5.sp,
+                        color = palette.inkMuted,
+                      )
+                    }
                   }
                   Text(
                     text = if (unhealthyKeysCount > 0) "Reset Cooldowns" else if (showKeys) "Hide" else "Inspect",

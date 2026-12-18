@@ -9,7 +9,6 @@ import com.echoesofchoice.app.domain.HubMilestone
 import com.echoesofchoice.app.domain.HubMode
 import com.echoesofchoice.app.domain.HubNode
 import com.echoesofchoice.app.domain.HubState
-import com.echoesofchoice.app.domain.PacingModel
 import com.echoesofchoice.app.domain.PocketItem
 import com.echoesofchoice.app.domain.PocketItemType
 import com.echoesofchoice.app.domain.StakesMode
@@ -137,7 +136,6 @@ class HubEngineTest {
         title = "The Squire's Oath",
         premise = "Medieval tourney",
         startMode = StartMode.STORY_SHELF,
-        pacingModel = PacingModel.MILESTONE_BEATS,
         stakesMode = StakesMode.STANDARD,
         activeHub = hub,
       ),
@@ -153,7 +151,6 @@ class HubEngineTest {
       pocket = pocket,
       openThreads = emptyList(),
       actSummaries = emptyList(),
-      notebook = emptyList(),
     )
   }
 

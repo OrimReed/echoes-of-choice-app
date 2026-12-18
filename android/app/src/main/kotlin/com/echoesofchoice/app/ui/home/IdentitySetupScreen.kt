@@ -62,7 +62,9 @@ fun IdentitySetupScreen(
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.12f)
   var name by remember(template.id) { mutableStateOf(initialName) }
-  var pronouns by remember(template.id) { mutableStateOf(initialPronouns.ifBlank { "They/Them" }) }
+  var pronouns by remember(template.id) {
+    mutableStateOf(if (initialPronouns.startsWith("She", ignoreCase = true)) "She/Her" else "He/Him")
+  }
   var stakes by remember(template.id) { mutableStateOf(initialStakes) }
   var length by remember(template.id) { mutableStateOf(initialLength) }
   var loveInterest by remember(template.id) { mutableStateOf(initialLoveInterest.ifBlank { "WOMAN" }) }
@@ -141,7 +143,7 @@ fun IdentitySetupScreen(
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Pronouns", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.inkMuted)
         EchoesSegmentedBar(
-          options = listOf("He/Him" to "He / Him", "She/Her" to "She / Her", "They/Them" to "They / Them"),
+          options = listOf("He/Him" to "He / Him", "She/Her" to "She / Her"),
           selected = pronouns,
           onSelect = { pronouns = it },
         )
@@ -164,20 +166,6 @@ fun IdentitySetupScreen(
           )
         }
       }
-
-      val lengthOptions = listOf(
-        DropdownChoice(StoryLength.SHORT, "Short Tale (3 Chapters)", "A tighter, faster-moving arc you can finish in one sitting."),
-        DropdownChoice(StoryLength.FULL, "Full Story (5 Chapters)", "A complete multi-chapter journey with room for deeper bonds."),
-        DropdownChoice(StoryLength.EPIC, "Epic Saga (8 Chapters)", "A sweeping, long-form chronicle with room for slow-burn intrigue."),
-      )
-      val selectedLength = lengthOptions.first { it.value == length }
-      EchoesDropdownField(
-        label = "Story Length",
-        selectedLabel = selectedLength.label,
-        helperText = selectedLength.subtitle,
-        options = lengthOptions,
-        onSelect = { length = it },
-      )
 
       val stakesOptions = listOf(
         DropdownChoice(StakesMode.CASUAL, "Casual", "Forgiving odds—focus on story and roleplay."),
