@@ -85,6 +85,19 @@ data class DevBookStat(
   val count: Int,
 )
 
+data class DevBookFunnel(
+  val title: String,
+  val started: Int,
+  val reachedCh2: Int,
+  val completed: Int,
+)
+
+data class DevDailyTurns(
+  val date: String,
+  val label: String,
+  val turns: Int,
+)
+
 data class DevGenreStat(
   val genre: String,
   val count: Int,
@@ -119,6 +132,8 @@ data class DevPlayerDetail(
   val turns24h: Int = 0,
   val turns7d: Int = 0,
   val dailyCap: Int? = null,
+  val effectiveDailyCap: Int = 25,
+  val remainingToday: Int = 25,
   val pendingNotice: String = "",
   val preferredGenres: List<String> = emptyList(),
   val customGenres: List<String> = emptyList(),
@@ -172,6 +187,8 @@ data class DevDashboardData(
   val totalKeys: Int = 0,
   val healthyKeys: Int = 0,
   val topBooks: List<DevBookStat> = emptyList(),
+  val bookFunnel: List<DevBookFunnel> = emptyList(),
+  val dailyTurns7d: List<DevDailyTurns> = emptyList(),
   val genreDemand: List<DevGenreStat> = emptyList(),
   val customGenreDemand: List<DevGenreStat> = emptyList(),
   val recentPlayers: List<DevPlayerActivity> = emptyList(),
@@ -224,7 +241,10 @@ sealed class StoryStartResult {
 }
 
 sealed class SnapshotUpdateResult {
-  data class Success(val snapshot: FullSaveSnapshot) : SnapshotUpdateResult()
+  data class Success(
+    val snapshot: FullSaveSnapshot,
+    val openingTurn: TurnRecord? = null,
+  ) : SnapshotUpdateResult()
   data class Error(
     val message: String,
     val isAuthExpired: Boolean = false,
@@ -484,6 +504,7 @@ class SupabaseAiClient(
     stakesMode: String,
     intensity: String,
     isWildcard: Boolean,
+    replaceRunId: String? = null,
     onRefreshToken: (suspend () -> String?)? = null,
   ): StoryStartResult = withContext(Dispatchers.IO) {
     val payload = JSONObject().apply {
@@ -496,6 +517,7 @@ class SupabaseAiClient(
       put("stakesMode", stakesMode)
       put("intensity", intensity)
       put("isWildcard", isWildcard)
+      if (!replaceRunId.isNullOrBlank()) put("replaceRunId", replaceRunId)
     }
     postStoryStart(userJwt, payload, onRefreshToken)
   }
@@ -627,10 +649,13 @@ class SupabaseAiClient(
           val (msg, _, isAuth) = classifyHttpError(resp.code, raw)
           return SnapshotUpdateResult.Error(msg, isAuthExpired = isAuth)
         }
-        val snapObj = runCatching { JSONObject(raw).optJSONObject("snapshot") }.getOrNull()
+        val parsedRoot = runCatching { JSONObject(raw) }.getOrNull()
+        val snapObj = parsedRoot?.optJSONObject("snapshot")
         val snap = snapObj?.let { runCatching { json.decodeFromString<FullSaveSnapshot>(it.toString()) }.getOrNull() }
           ?: return SnapshotUpdateResult.Error("Couldn't read updated story state.")
-        SnapshotUpdateResult.Success(snap)
+        val turnObj = parsedRoot.optJSONObject("openingTurn")
+        val parsedTurn = turnObj?.let { runCatching { json.decodeFromString<TurnRecord>(it.toString()) }.getOrNull() }
+        SnapshotUpdateResult.Success(snap, parsedTurn)
       }
     } catch (e: IOException) {
       SnapshotUpdateResult.Error(classifyIoError(e))
@@ -928,6 +953,8 @@ class SupabaseAiClient(
     }
     val m = obj.optJSONObject("metrics") ?: JSONObject()
     val booksArr = obj.optJSONArray("topBooks") ?: JSONArray()
+    val bookFunnelArr = obj.optJSONArray("bookFunnel") ?: JSONArray()
+    val dailyTurnsArr = obj.optJSONArray("dailyTurns7d") ?: JSONArray()
     val genreArr = obj.optJSONArray("genreDemand") ?: JSONArray()
     val customGenreArr = obj.optJSONArray("customGenreDemand") ?: JSONArray()
     val playersArr = obj.optJSONArray("recentPlayers") ?: JSONArray()
@@ -966,6 +993,31 @@ class SupabaseAiClient(
         for (i in 0 until booksArr.length()) {
           val o = booksArr.optJSONObject(i) ?: continue
           add(DevBookStat(o.optString("title"), o.optInt("count")))
+        }
+      },
+      bookFunnel = buildList {
+        for (i in 0 until bookFunnelArr.length()) {
+          val o = bookFunnelArr.optJSONObject(i) ?: continue
+          add(
+            DevBookFunnel(
+              title = o.optString("title"),
+              started = o.optInt("started", 0),
+              reachedCh2 = o.optInt("reachedCh2", 0),
+              completed = o.optInt("completed", 0),
+            ),
+          )
+        }
+      },
+      dailyTurns7d = buildList {
+        for (i in 0 until dailyTurnsArr.length()) {
+          val o = dailyTurnsArr.optJSONObject(i) ?: continue
+          add(
+            DevDailyTurns(
+              date = o.optString("date"),
+              label = o.optString("label"),
+              turns = o.optInt("turns", 0),
+            ),
+          )
         }
       },
       genreDemand = buildList {
@@ -1020,6 +1072,8 @@ class SupabaseAiClient(
               turns24h = o.optInt("turns24h", 0),
               turns7d = o.optInt("turns7d", 0),
               dailyCap = if (o.isNull("dailyCap")) null else o.optInt("dailyCap"),
+              effectiveDailyCap = o.optInt("effectiveDailyCap", 25),
+              remainingToday = o.optInt("remainingToday", 25),
               pendingNotice = o.optString("pendingNotice", ""),
               preferredGenres = buildList {
                 for (j in 0 until prefs.length()) {

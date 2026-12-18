@@ -225,6 +225,7 @@ data class StoryRun(
   val protagonistFate: String = "",
   val castFates: List<CastFate> = emptyList(),
   val sagaBookNumber: Int = 1,
+  val currentLocation: String = "",
   val activeHub: HubState? = null,
 )
 

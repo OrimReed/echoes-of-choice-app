@@ -707,6 +707,7 @@ fun BookReaderScreen(
           Text("Theme", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = palette.ink)
           Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(
+              ReadingTheme.AUTO,
               ReadingTheme.PAPER,
               ReadingTheme.STONE,
               ReadingTheme.MIDNIGHT,

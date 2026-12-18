@@ -441,30 +441,21 @@ fun StoryScreen(
           }
         }
 
-        // Echo the player's action first, then show the skill check outcome below it
+        // Echo the player's action first (strip redundant outer quotes so dialogue choices don't double-quote)
         val echoedInput = latestTurn.playerInput?.trim().orEmpty()
         if (echoedInput.isNotBlank() && !echoedInput.startsWith("Begin Chapter", ignoreCase = true)) {
+          val unquoted = echoedInput
+            .removePrefix("\"")
+            .removeSuffix("\"")
+            .removePrefix("“")
+            .removeSuffix("”")
+            .trim()
           Text(
-            text = "“$echoedInput”",
+            text = "“$unquoted”",
             fontSize = 13.5.sp,
             lineHeight = 19.sp,
             fontStyle = FontStyle.Italic,
             color = palette.inkMuted,
-          )
-        }
-
-        val cue = formatOutcomeCue(latestTurn.outcomeCue?.trim().orEmpty())
-        if (cue.isNotBlank() && settings.numberVisibility != NumberVisibility.KEEP_HIDDEN) {
-          Text(
-            text = cue,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.2.sp,
-            color = palette.accent,
-            modifier = Modifier.graphicsLayer {
-              alpha = proseProgress
-              translationY = (1f - proseProgress) * 10f
-            },
           )
         }
 
@@ -1050,6 +1041,7 @@ fun StoryScreen(
           Text("Theme", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = palette.ink)
           Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(
+              ReadingTheme.AUTO,
               ReadingTheme.PAPER,
               ReadingTheme.STONE,
               ReadingTheme.MIDNIGHT,
@@ -1234,14 +1226,6 @@ private fun PageTurnBreath(color: androidx.compose.ui.graphics.Color) {
       .alpha(alpha)
       .background(color),
   )
-}
-
-internal fun formatOutcomeCue(raw: String): String {
-  if (raw.isBlank()) return ""
-  return raw
-    .replace("· Landed", "· Succeeded")
-    .replace("· Won at a cost", "· Costly")
-    .replace("· Fell short", "· Backfired")
 }
 
 internal fun formatInlineItalics(raw: String): AnnotatedString {

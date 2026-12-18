@@ -59,7 +59,6 @@ fun ProfileScreen(
   val hideNumbers = numberVisibility == NumberVisibility.KEEP_HIDDEN
   val metNpcs = snapshot.npcs.filter { it.hasMet }
   val hasCurrency = !character.currencyName.isNullOrBlank() && character.currencyBalance > 0
-  val shiftedTraits = character.traits.filter { abs(it.value - 50) >= 3 }
   val coreSkills = character.skills.filter { it.opposingSkill.isNullOrBlank() }
   val skillDescs = remember(snapshot.run.skillDescriptions, coreSkills) {
     val fallback = FeaturedBookCatalog.defaultSkillDescriptions(coreSkills.map { it.name })
@@ -183,14 +182,14 @@ fun ProfileScreen(
           }
         }
 
-        // 2. Your Nature (shifted opposing personality traits only)
-        if (shiftedTraits.isNotEmpty()) {
+        // 2. Your Nature (always visible when story defines traits)
+        if (character.traits.isNotEmpty()) {
           item {
             HorizontalDivider(color = hairline)
             Spacer(Modifier.height(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
               SectionLabel("YOUR NATURE")
-              shiftedTraits.forEach { trait ->
+              character.traits.forEach { trait ->
                 OpposedTraitRow(trait = trait, hideNumbers = hideNumbers)
               }
             }
@@ -571,12 +570,22 @@ fun ProfileScreen(
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
               SectionLabel("PLACES YOU KNOW")
+              val primaryLoc = snapshot.run.currentLocation
+                .substringBefore("—")
+                .substringBefore("-")
+                .trim()
+                .lowercase()
               snapshot.run.knownPlaces.forEachIndexed { index, place ->
                 if (index > 0) {
                   HorizontalDivider(color = hairline.copy(alpha = 0.6f))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                  val isCurrentLocation = place.travelEffort.equals("Here now", ignoreCase = true)
+                  val pName = place.name.trim().lowercase()
+                  val isCurrentLocation = if (primaryLoc.isNotBlank()) {
+                    pName == primaryLoc || primaryLoc.startsWith(pName) || pName.startsWith(primaryLoc)
+                  } else {
+                    place.travelEffort.equals("Here now", ignoreCase = true)
+                  }
                   Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -591,14 +600,14 @@ fun ProfileScreen(
                     )
                     if (isCurrentLocation) {
                       Text(
-                        text = place.travelEffort,
+                        text = "Here now",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.accent,
                       )
                     }
                   }
-                  if (place.travelEffort.isNotBlank() && !isCurrentLocation) {
+                  if (place.travelEffort.isNotBlank() && !isCurrentLocation && !place.travelEffort.equals("Here now", ignoreCase = true)) {
                     Text(
                       text = place.travelEffort,
                       fontSize = 12.sp,
@@ -670,10 +679,16 @@ private fun OpposedTraitRow(
   val palette = LocalEchoesPalette.current
   val rightVal = trait.value.coerceIn(0, 100)
   val leftVal = 100 - rightVal
-  val isRight = rightVal >= 50
+  val isBalanced = rightVal == 50
+  val isRight = rightVal > 50
   val dominantSide = if (isRight) trait.right else trait.left
   val dominantPct = if (isRight) rightVal else leftVal
   val qualifier = if (dominantPct >= 70) "Strongly" else "Leaning"
+  val centerLabel = when {
+    isBalanced -> "Balanced"
+    hideNumbers -> "$qualifier $dominantSide"
+    else -> "$dominantPct% $dominantSide"
+  }
 
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Row(
@@ -684,20 +699,20 @@ private fun OpposedTraitRow(
       Text(
         text = trait.left,
         fontSize = 13.5.sp,
-        fontWeight = if (!isRight) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (!isRight) palette.ink else palette.inkMuted,
+        fontWeight = if (!isBalanced && !isRight) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (!isBalanced && !isRight) palette.ink else palette.inkMuted,
       )
       Text(
-        text = if (hideNumbers) "$qualifier $dominantSide" else "$dominantPct% $dominantSide",
+        text = centerLabel,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
-        color = palette.accent,
+        color = if (isBalanced) palette.inkMuted else palette.accent,
       )
       Text(
         text = trait.right,
         fontSize = 13.5.sp,
-        fontWeight = if (isRight) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (isRight) palette.ink else palette.inkMuted,
+        fontWeight = if (!isBalanced && isRight) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (!isBalanced && isRight) palette.ink else palette.inkMuted,
       )
     }
     if (!hideNumbers) {
@@ -713,7 +728,7 @@ private fun OpposedTraitRow(
             modifier = Modifier
               .weight(leftVal.toFloat())
               .fillMaxHeight()
-              .background(if (!isRight) palette.accent else palette.ink.copy(alpha = 0.14f)),
+              .background(if (!isBalanced && !isRight) palette.accent else palette.ink.copy(alpha = 0.14f)),
           )
         }
         if (rightVal > 0) {
@@ -721,7 +736,7 @@ private fun OpposedTraitRow(
             modifier = Modifier
               .weight(rightVal.toFloat())
               .fillMaxHeight()
-              .background(if (isRight) palette.accent else palette.ink.copy(alpha = 0.14f)),
+              .background(if (!isBalanced && isRight) palette.accent else palette.ink.copy(alpha = 0.14f)),
           )
         }
       }

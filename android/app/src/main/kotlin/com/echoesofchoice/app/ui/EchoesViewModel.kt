@@ -118,7 +118,9 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   fun activeBookCount(): Int = savedRuns.count {
-    it.run.id != "orim_guide" && it.run.lifecycleState != RunLifecycleState.COMPLETED
+    it.run.id != "orim_guide" &&
+      it.run.id != previewCustomRunId &&
+      it.run.lifecycleState != RunLifecycleState.COMPLETED
   }
 
   fun canStartNewBook(): Boolean = activeBookCount() < MAX_ACTIVE_RUNS
@@ -213,6 +215,9 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   var pendingStoryLoveInterest by mutableStateOf("WOMAN")
     private set
   var pendingSkillSourceScreen by mutableStateOf(AppScreen.IDENTITY_SETUP)
+    private set
+
+  private var previewCustomRunId: String? = null
     private set
 
   var readerStats by mutableStateOf(ReaderStats(0, 0, 0, emptyList()))
@@ -863,7 +868,14 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
 
   fun goBackFromSettings() = navigateBack()
 
-  fun goBackFromPrologue() = navigateBack()
+  fun goBackFromPrologue() {
+    val previewId = previewCustomRunId
+    if (previewId != null && activeSnapshot?.run?.id == previewId) {
+      previewCustomRunId = null
+      deleteRun(previewId)
+    }
+    navigateBack()
+  }
 
   fun checkForUpdates() {
     if (updateCheckState is UpdateCheckState.Checking) return
@@ -1209,10 +1221,17 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     isWildcard: Boolean,
     pronouns: String = lastPronouns.ifBlank { "They/Them" },
     stakesMode: StakesMode = StakesMode.STANDARD,
+    replaceRunId: String? = null,
   ) {
     if (!canStartNewBook()) {
       currentScreen = AppScreen.HOME
       return
+    }
+    val discardId = replaceRunId ?: previewCustomRunId
+    if (!discardId.isNullOrBlank()) {
+      db.deleteRun(discardId)
+      if (previewCustomRunId == discardId) previewCustomRunId = null
+      refreshLibrary()
     }
     pendingChapterTransition = null
     lastFailedAction = null
@@ -1281,12 +1300,14 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
           stakesMode = stakesMode.name,
           intensity = settings.intensity.name,
           isWildcard = isWildcard,
+          replaceRunId = discardId,
           onRefreshToken = ::refreshJwtForClient,
         )
       ) {
         is StoryStartResult.Success -> {
           if (res.genreTag.isNotBlank()) customPrologueGenre = res.genreTag
           if (res.ctaLabel.isNotBlank()) customPrologueCta = res.ctaLabel
+          previewCustomRunId = res.snapshot.run.id
           cloudRepo.cacheRunLocally(res.snapshot, res.openingTurn)
           activeSnapshot = res.snapshot
           activeTurns = listOf(res.openingTurn)
@@ -1315,6 +1336,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       isWildcard = p.isWildcard,
       pronouns = p.pronouns,
       stakesMode = p.stakesMode,
+      replaceRunId = previewCustomRunId ?: activeSnapshot?.run?.id,
     )
   }
 
@@ -1348,8 +1370,12 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       when (val res = coordinator.finalizeCustomSkills(jwt, snap.run.id, skillAllocation, ::refreshJwtForClient)) {
         is SnapshotUpdateResult.Success -> {
           isGenerating = false
-          cloudRepo.cacheRunLocally(res.snapshot)
+          previewCustomRunId = null
+          cloudRepo.cacheRunLocally(res.snapshot, res.openingTurn)
           activeSnapshot = res.snapshot
+          if (res.openingTurn != null) {
+            activeTurns = listOf(res.openingTurn)
+          }
           refreshLibrary()
           currentScreen = AppScreen.STORY
         }

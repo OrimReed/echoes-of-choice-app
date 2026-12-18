@@ -40,11 +40,11 @@ class StoryTurnCoordinator(
       trimmedAction == "Step toward the Library" || lastId == "orim_t3" -> {
         val responseProse = when {
           lastId == "orim_t3" && trimmedAction.contains("ended up", ignoreCase = true) ->
-            "Orim laughs softly, tapping the edge of the notebook. \"I stayed behind to make sure new travelers understand the rules before the doors open out there.\"\n\nHe rises and nods toward the tall cedar door behind you. \"Every shelf in that Library holds a different world. Whenever you're ready, step on through.\""
+            "Orim sets his pen neatly across the notebook. \"Long story,\" he says, with an easy half-smile. \"Someone has to keep the front study swept and make sure visitors find the right shelf before dark.\"\n\nHe crosses to the tall cedar door and pulls it ajar, letting the quiet hum of the Library spill in. \"Everything out there belongs to you once you cross the threshold.\""
           lastId == "orim_t3" && !trimmedAction.contains("Fair enough", ignoreCase = true) ->
-            "Orim studies you for a beat, then gives a quiet nod of approval. \"See how natural that felt? Even when you go off-script, the room answers back honestly.\"\n\nHe shuts the worn notebook and gestures toward the cedar study door. \"The Library shelves are open whenever you're ready.\""
+            "Orim listens without interrupting, then inclines his head. \"Good,\" he says simply. \"You don't wait to be handed an answer—that will serve you well once the door closes behind you.\"\n\nHe shuts the notebook and opens the cedar door onto the main hall. \"The shelves are yours whenever you're ready.\""
           else ->
-            "Orim closes the worn notebook and steps back from the table, his smile warm now.\n\n\"Whenever you're ready, the shelf is waiting—or you can build a world of your own from scratch. Good luck out there.\""
+            "Orim closes the notebook and tucks it under one arm, opening the cedar door toward the main gallery.\n\n\"Every book out there answers honestly to whatever you bring into it. Go on—find one that pulls at you.\""
         }
         TurnRecord(
           id = "orim_t4",
@@ -60,11 +60,11 @@ class StoryTurnCoordinator(
       lastId == "orim_t1" -> {
         val prose = when {
           trimmedAction.contains("chair", true) || trimmedAction.contains("sit", true) ->
-            "You pull out the chair and sit across from him. The cedar table is cool under your palms.\n\nOrim taps the worn notebook and slides it halfway toward you. \"Good,\" he says lightly. \"Though you didn't have to sit just because I asked. Keep that in mind once you leave this room—nobody here writes your script for you.\""
+            "You pull out the chair and sit. The cedar table is cool under your palms.\n\nOrim takes the seat opposite and slides the worn notebook between you. \"Most visitors drop straight into the first chair,\" he says mildly. \"Out there, though, nobody minds if you refuse an invitation—or take a moment before answering.\""
           trimmedAction.contains("standing", true) ->
-            "You stay on your feet, keeping the table between you.\n\nOrim's smile eases into genuine approval. \"You didn't take the easy chair just because it was offered,\" he says, sliding the worn notebook across the wood. \"Keep that habit. Nobody here writes your script for you.\""
+            "You stay on your feet, keeping the table between you.\n\nOrim gives a small, approving nod and slides the notebook across the wood toward your side. \"Sensible,\" he says. \"No need to accept every offer just because someone sets a chair out for you.\""
           else ->
-            "You take your time walking the edge of the study—sunlight on bare floorboards, cedar dust, a quiet study with nothing hidden.\n\nOrim watches without rushing you, then slides the worn notebook across the table. \"Checking the room before committing. Smart. Nothing here forces your hand—you're free to question, refuse, or go your own way.\""
+            "You take a slow turn along the bookshelves—dust motes hanging in the slant of light, cedar panels scarred by old brass hinges.\n\nOrim watches patiently until you come back to the table, then pushes the notebook forward. \"Always worth checking a room before you commit to it.\""
         }
         TurnRecord(
           id = "orim_t2",
@@ -74,17 +74,17 @@ class StoryTurnCoordinator(
           playerInput = trimmedAction,
           proseText = prose,
           choices = listOf(
-            "\"What's in the notebook?\"",
-            "\"So where does the story actually begin?\"",
+            "What's in the notebook?",
+            "Where does the Library actually begin?",
           ),
           allowCustomInput = false,
         )
       }
       else -> {
         val prose = if (trimmedAction.contains("begin", ignoreCase = true)) {
-          "Orim nods toward the tall cedar door behind you. \"Right beyond that door,\" he says. \"Every shelf in the Library holds a different world—and every one of them runs on real-world logic, not wishful thinking. Whatever you do out there stays with you.\"\n\nHe taps the margin of his notebook. \"Pick a path below, or tap '+ Write your own action' and see how the room answers you.\""
+          "Orim nods toward the tall cedar door behind you. \"Right beyond that frame. Each shelf opens onto a different life—different people, different pressures—and none of them reset cleanly if you push too hard.\"\n\nHe rests two fingers on the corner of the desk. \"Say what you'd say in person, or hold your tongue when it suits you.\""
         } else {
-          "Orim flips the cover open to a single page. Halfway down, someone's old line is crossed out—the ink still slightly smudged against the paper.\n\n\"A reminder,\" he says simply. \"Whatever you do out there stays with you—you can't always turn back the hands of the clock. And the world runs on real-world logic, not wishful thinking. Pick a path below, or tap '+ Write your own action' and see how the room answers you.\""
+          "Orim flips the cover open to a half-filled page. Halfway down, a neat line has been crossed out twice in darker ink.\n\n\"Notes from readers who came through before you,\" he says lightly. \"Not rules—just reminders that once you act or speak out there, the room remembers it. Answer however you like below, or say your own piece before we open the door.\""
         }
         TurnRecord(
           id = "orim_t3",
@@ -94,8 +94,8 @@ class StoryTurnCoordinator(
           playerInput = trimmedAction,
           proseText = prose,
           choices = listOf(
-            "\"Fair enough. Show me what waits beyond this room.\"",
-            "\"Ask Orim how he ended up in the study.\"",
+            "Fair enough. Show me what waits beyond this room.",
+            "Ask Orim how he ended up in the study.",
           ),
           allowCustomInput = true,
         )
@@ -146,6 +146,7 @@ class StoryTurnCoordinator(
     stakesMode: String,
     intensity: String,
     isWildcard: Boolean,
+    replaceRunId: String? = null,
     onRefreshToken: suspend () -> String?,
   ): StoryStartResult = aiClient.setupCustomStory(
     userJwt = userJwt,
@@ -157,6 +158,7 @@ class StoryTurnCoordinator(
     stakesMode = stakesMode,
     intensity = intensity,
     isWildcard = isWildcard,
+    replaceRunId = replaceRunId,
     onRefreshToken = onRefreshToken,
   )
 

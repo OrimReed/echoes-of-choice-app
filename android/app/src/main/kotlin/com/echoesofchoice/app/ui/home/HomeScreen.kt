@@ -758,7 +758,7 @@ fun HomeScreen(
                   modifier = Modifier
                     .fillMaxSize()
                     .padding(start = 18.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
-                  verticalArrangement = Arrangement.SpaceBetween,
+                  verticalArrangement = Arrangement.Top,
                 ) {
                   Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -785,6 +785,7 @@ fun HomeScreen(
                       )
                     }
                   }
+                  Spacer(Modifier.height(14.dp))
                   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                       text = story.title,

@@ -1,6 +1,7 @@
 package com.echoesofchoice.app.ui.theme
 
 import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 enum class ReadingTheme(val label: String) {
+  AUTO("Auto"),
   PAPER("Paper"),
   MIDNIGHT("Midnight"),
   STONE("Stone"),
@@ -88,7 +90,9 @@ val LocalEchoesPalette = staticCompositionLocalOf { PaperPalette }
 
 val CoverPillTint = Color(0xFFE8B46D)
 
+@Composable
 fun themeSwatchColor(theme: ReadingTheme): Color = when (theme) {
+  ReadingTheme.AUTO -> if (isSystemInDarkTheme()) MidnightPalette.canvas else PaperPalette.canvas
   ReadingTheme.PAPER -> PaperPalette.canvas
   ReadingTheme.MIDNIGHT -> MidnightPalette.canvas
   ReadingTheme.STONE -> StonePalette.canvas
@@ -100,6 +104,7 @@ fun EchoesTheme(
   content: @Composable () -> Unit,
 ) {
   val palette = when (readingTheme) {
+    ReadingTheme.AUTO -> if (isSystemInDarkTheme()) MidnightPalette else PaperPalette
     ReadingTheme.PAPER -> PaperPalette
     ReadingTheme.MIDNIGHT -> MidnightPalette
     ReadingTheme.STONE -> StonePalette

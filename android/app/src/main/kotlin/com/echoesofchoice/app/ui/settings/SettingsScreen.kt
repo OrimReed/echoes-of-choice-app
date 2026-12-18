@@ -162,6 +162,7 @@ fun SettingsScreen(
           Text("Theme", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = palette.ink)
           Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(
+              ReadingTheme.AUTO,
               ReadingTheme.PAPER,
               ReadingTheme.STONE,
               ReadingTheme.MIDNIGHT,

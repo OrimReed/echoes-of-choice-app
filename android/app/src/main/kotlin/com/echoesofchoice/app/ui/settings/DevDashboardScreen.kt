@@ -1,6 +1,7 @@
 package com.echoesofchoice.app.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.echoesofchoice.app.ai.DevCrashItem
 import com.echoesofchoice.app.ai.DevDashboardData
 import com.echoesofchoice.app.ai.DevPlayerDetail
 import com.echoesofchoice.app.ui.theme.DropdownChoice
@@ -60,6 +63,13 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private data class GroupedCrash(
+  val key: String,
+  val primary: DevCrashItem,
+  val count: Int,
+  val ids: List<Long>,
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -85,16 +95,18 @@ fun DevDashboardScreen(
 
   var selectedTab by remember { mutableIntStateOf(0) }
   var inboxFilter by remember { mutableStateOf("ALL") }
-  var expandedCrashId by remember { mutableStateOf<Long?>(null) }
+  var expandedCrashKey by remember { mutableStateOf<String?>(null) }
   var playerSearch by remember { mutableStateOf("") }
+  var playerFilter by remember { mutableStateOf("ALL") }
   var selectedPlayerId by remember { mutableStateOf<String?>(null) }
+  var keysExpanded by remember { mutableStateOf(false) }
 
   var testerEmail by remember { mutableStateOf("") }
   var testerRole by remember { mutableStateOf("BETA") }
   var testerStatus by remember { mutableStateOf<String?>(null) }
 
   var cfgVersion by remember(data?.appConfig?.latestVersion) {
-    mutableStateOf(data?.appConfig?.latestVersion ?: "7.4.5")
+    mutableStateOf(data?.appConfig?.latestVersion ?: "8.1.0")
   }
   var cfgUrl by remember(data?.appConfig?.apkUrl) {
     mutableStateOf(data?.appConfig?.apkUrl ?: "")
@@ -102,7 +114,8 @@ fun DevDashboardScreen(
   var cfgNotice by remember(data?.appConfig?.noticeMessage) {
     mutableStateOf(data?.appConfig?.noticeMessage ?: "")
   }
-  var cfgStatus by remember { mutableStateOf<String?>(null) }
+  var noticeStatus by remember { mutableStateOf<String?>(null) }
+  var releaseStatus by remember { mutableStateOf<String?>(null) }
 
   Column(
     modifier = Modifier
@@ -213,29 +226,205 @@ fun DevDashboardScreen(
         }
       }
     } else if (data != null) {
+      val unhealthyKeysCount = (data.totalKeys - data.healthyKeys).coerceAtLeast(0)
+      val cappedPlayersCount = data.players.count { it.remainingToday == 0 && it.turns24h > 0 }
+
       when (selectedTab) {
-        // TAB 0: PULSE (Open-canvas editorial layout — zero cramped truncation)
+        // TAB 0: PULSE (2-second health check, trend, funnel, and collapsed key health)
         0 -> {
           LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
           ) {
+            if (unhealthyKeysCount > 0 || data.crashes.isNotEmpty() || data.feedback.isNotEmpty() || cappedPlayersCount > 0) {
+              item {
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.accent.copy(alpha = 0.10f))
+                    .border(1.dp, palette.accent.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  SectionLabel("NEEDS ATTENTION")
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
+                    if (unhealthyKeysCount > 0) {
+                      AttentionChip("$unhealthyKeysCount key on cooldown") { keysExpanded = true }
+                    }
+                    if (data.crashes.isNotEmpty()) {
+                      AttentionChip("${data.crashes.size} unresolved ${if (data.crashes.size == 1) "error" else "errors"}") {
+                        inboxFilter = "CRASHES"
+                        selectedTab = 2
+                      }
+                    }
+                    if (data.feedback.isNotEmpty()) {
+                      AttentionChip("${data.feedback.size} reader ${if (data.feedback.size == 1) "note" else "notes"}") {
+                        inboxFilter = "FEEDBACK"
+                        selectedTab = 2
+                      }
+                    }
+                    if (cappedPlayersCount > 0) {
+                      AttentionChip("$cappedPlayersCount hit daily cap") {
+                        playerFilter = "HIT_CAP"
+                        selectedTab = 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
             item {
-              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionLabel("LIVE ACTIVITY & EST. BURN")
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(palette.card)
+                  .border(1.dp, hairline, RoundedCornerShape(14.dp))
+                  .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+              ) {
+                SectionLabel("TODAY AT A GLANCE")
                 Row(
                   modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.spacedBy(10.dp),
+                  horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                  StatTile("Active Today", "${data.activeUsersToday}", "${data.activeUsers7d} in 7d", Modifier.weight(1f))
-                  StatTile("Pages Today", "${data.turnsToday}", "${data.turns7d} in 7d", Modifier.weight(1f))
-                  StatTile(
-                    "Est. Spend",
+                  HeroMetric("Readers", "${data.activeUsersToday}", "${data.activeUsers7d} in 7d")
+                  HeroMetric("Pages", "${data.turnsToday}", "${data.turns7d} in 7d")
+                  HeroMetric(
+                    "Est. Burn",
                     "$" + String.format(Locale.US, "%.2f", data.estimatedSpendTodayUsd),
                     "$" + String.format(Locale.US, "%.2f", data.estimatedSpend7dUsd) + " in 7d",
-                    Modifier.weight(1f),
                   )
+                }
+
+                if (data.dailyTurns7d.isNotEmpty()) {
+                  HorizontalDivider(color = hairline)
+                  val peak = (data.dailyTurns7d.maxOfOrNull { it.turns } ?: 1).coerceAtLeast(1)
+                  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Last 7 Days (Pages)", fontSize = 11.5.sp, color = palette.inkMuted)
+                    Row(
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                      verticalAlignment = Alignment.Bottom,
+                    ) {
+                      data.dailyTurns7d.forEachIndexed { idx, bucket ->
+                        val ratio = (bucket.turns.toFloat() / peak.toFloat()).coerceIn(0.08f, 1f)
+                        val isToday = idx == data.dailyTurns7d.lastIndex
+                        Column(
+                          modifier = Modifier.weight(1f),
+                          horizontalAlignment = Alignment.CenterHorizontally,
+                          verticalArrangement = Arrangement.Bottom,
+                        ) {
+                          Box(
+                            modifier = Modifier
+                              .fillMaxWidth(0.55f)
+                              .height((30f * ratio).dp)
+                              .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                              .background(if (isToday) palette.accent else palette.ink.copy(alpha = 0.24f)),
+                          )
+                          Spacer(Modifier.height(4.dp))
+                          Text(
+                            text = bucket.label.take(1),
+                            fontSize = 10.sp,
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isToday) palette.accent else palette.inkMuted,
+                          )
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            item {
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(palette.card)
+                  .border(1.dp, hairline, RoundedCornerShape(14.dp))
+                  .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                SectionLabel("READER FUNNEL")
+                val baseTotal = data.totalStories.coerceAtLeast(1)
+                FunnelBarRow("Started", data.totalStories, baseTotal, palette.ink.copy(alpha = 0.45f))
+                FunnelBarRow("Reached Ch. 2+", data.reachedCh2, baseTotal, palette.accent.copy(alpha = 0.72f))
+                FunnelBarRow("Finished", data.completedStories, baseTotal, palette.accent)
+                HorizontalDivider(color = hairline)
+                KeyValueRow(
+                  "Modes",
+                  "Featured ${data.featuredStoriesCount} · Custom ${data.customStoriesCount} · Wildcard ${data.wildcardStoriesCount}",
+                )
+              }
+            }
+
+            if (data.bookFunnel.isNotEmpty() || data.topBooks.isNotEmpty() || data.genreDemand.isNotEmpty()) {
+              item {
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.card)
+                    .border(1.dp, hairline, RoundedCornerShape(14.dp))
+                    .padding(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  SectionLabel("BOOKS & TASTE")
+                  if (data.bookFunnel.isNotEmpty()) {
+                    data.bookFunnel.take(5).forEachIndexed { idx, bf ->
+                      if (idx > 0) HorizontalDivider(color = hairline.copy(alpha = 0.5f))
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                      ) {
+                        Text(
+                          text = bf.title,
+                          fontSize = 13.5.sp,
+                          fontWeight = FontWeight.SemiBold,
+                          color = palette.ink,
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                          modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                          text = "${bf.started} -> ${bf.reachedCh2} Ch.2 -> ${bf.completed} Done",
+                          fontSize = 11.5.sp,
+                          color = palette.inkMuted,
+                        )
+                      }
+                    }
+                  } else if (data.topBooks.isNotEmpty()) {
+                    WrappedMetricRow(
+                      label = "Top Books",
+                      value = data.topBooks.take(4).joinToString(" · ") { "${it.title} (${it.count})" },
+                    )
+                  }
+                  if (data.genreDemand.isNotEmpty()) {
+                    HorizontalDivider(color = hairline)
+                    WrappedMetricRow(
+                      label = "Reader Taste",
+                      value = data.genreDemand.take(6).joinToString(" · ") { "${it.genre} (${it.count})" },
+                    )
+                  }
+                  if (data.customGenreDemand.isNotEmpty()) {
+                    HorizontalDivider(color = hairline)
+                    WrappedMetricRow(
+                      label = "Custom Genres",
+                      value = data.customGenreDemand.take(6).joinToString(" · ") { "${it.genre} (${it.count})" },
+                    )
+                  }
                 }
               }
             }
@@ -246,8 +435,8 @@ fun DevDashboardScreen(
               val a18 = data.ageBreakdown["ADULT_18_PLUS"] ?: 0
               val unsetAge = data.ageBreakdown["UNSET"] ?: 0
               Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionLabel("ACCOUNTS & DEMOGRAPHICS")
-                KeyValueRow("Accounts", "${data.totalUsers} total · ${data.returningUsers7d} returning (7d)")
+                SectionLabel("ACCOUNTS")
+                KeyValueRow("Total", "${data.totalUsers} readers · ${data.returningUsers7d} returning (7d)")
                 HorizontalDivider(color = hairline)
                 KeyValueRow("Tiers", "Free ${data.freeUsers} · Beta ${data.betaUsers} · Paid ${data.paidUsers}")
                 HorizontalDivider(color = hairline)
@@ -256,106 +445,107 @@ fun DevDashboardScreen(
             }
 
             item {
-              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionLabel("STORY FUNNEL & TASTE")
-                Row(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.card)
-                    .padding(vertical = 12.dp),
-                  horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                  FunnelStat("Started", "${data.totalStories}")
-                  FunnelStat("Ch. 2+", "${data.reachedCh2}")
-                  FunnelStat("Finished", "${data.completedStories}")
-                }
-                KeyValueRow(
-                  "Modes",
-                  "Featured ${data.featuredStoriesCount} · Custom ${data.customStoriesCount} · Wildcard ${data.wildcardStoriesCount}",
-                )
-                if (data.topBooks.isNotEmpty()) {
-                  HorizontalDivider(color = hairline)
-                  WrappedMetricRow(
-                    label = "Top Books",
-                    value = data.topBooks.take(4).joinToString(" · ") { "${it.title} (${it.count})" },
-                  )
-                }
-                if (data.genreDemand.isNotEmpty()) {
-                  HorizontalDivider(color = hairline)
-                  WrappedMetricRow(
-                    label = "Reader Taste",
-                    value = data.genreDemand.take(6).joinToString(" · ") { "${it.genre} (${it.count})" },
-                  )
-                }
-                if (data.customGenreDemand.isNotEmpty()) {
-                  HorizontalDivider(color = hairline)
-                  WrappedMetricRow(
-                    label = "Custom Genres",
-                    value = data.customGenreDemand.take(6).joinToString(" · ") { "${it.genre} (${it.count})" },
-                  )
-                }
-              }
-            }
-
-            item {
-              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              val showKeys = keysExpanded || unhealthyKeysCount > 0
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(palette.card)
+                  .border(1.dp, hairline, RoundedCornerShape(12.dp))
+                  .clickable { keysExpanded = !keysExpanded }
+                  .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  SectionLabel("ENGINE KEYS · ${data.healthyKeys}/${data.totalKeys} HEALTHY")
+                  Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Box(
+                      modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (unhealthyKeysCount == 0) Color(0xFF2E7D32) else Color(0xFFC62828)),
+                    )
+                    Text(
+                      text = "${data.healthyKeys}/${data.totalKeys} Keys Healthy",
+                      fontSize = 13.5.sp,
+                      fontWeight = FontWeight.SemiBold,
+                      color = palette.ink,
+                    )
+                  }
                   Text(
-                    text = "Reset Cooldowns",
+                    text = if (unhealthyKeysCount > 0) "Reset Cooldowns" else if (showKeys) "Hide" else "Inspect",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.accent,
-                    modifier = Modifier.clickable(onClick = onResetKeyCooldowns),
+                    modifier = Modifier.clickable {
+                      if (unhealthyKeysCount > 0) onResetKeyCooldowns() else keysExpanded = !keysExpanded
+                    },
                   )
                 }
-                data.keys.chunked(2).forEach { pair ->
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                  ) {
-                    pair.forEach { key ->
-                      val dotColor = if (key.isHealthy) Color(0xFF2E7D32) else Color(0xFFC62828)
+
+                AnimatedVisibility(visible = showKeys) {
+                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data.keys.chunked(2).forEach { pair ->
                       Row(
-                        modifier = Modifier
-                          .weight(1f)
-                          .clip(RoundedCornerShape(10.dp))
-                          .background(palette.card)
-                          .border(1.dp, hairline, RoundedCornerShape(10.dp))
-                          .padding(horizontal = 10.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                       ) {
-                        Row(
-                          horizontalArrangement = Arrangement.spacedBy(6.dp),
-                          verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                          Box(
+                        pair.forEach { key ->
+                          val dotColor = if (key.isHealthy) Color(0xFF2E7D32) else Color(0xFFC62828)
+                          Row(
                             modifier = Modifier
-                              .size(7.dp)
-                              .clip(CircleShape)
-                              .background(dotColor),
-                          )
-                          Text(
-                            text = "#${key.id} ${key.provider.take(4)}",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.ink,
-                          )
+                              .weight(1f)
+                              .clip(RoundedCornerShape(8.dp))
+                              .background(palette.canvas)
+                              .border(1.dp, hairline, RoundedCornerShape(8.dp))
+                              .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                          ) {
+                            Row(
+                              horizontalArrangement = Arrangement.spacedBy(6.dp),
+                              verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                              Box(
+                                modifier = Modifier
+                                  .size(7.dp)
+                                  .clip(CircleShape)
+                                  .background(dotColor),
+                              )
+                              Text(
+                                text = "#${key.id} ${key.provider.take(4)}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.ink,
+                              )
+                            }
+                            Text(
+                              text = "${key.successes}✓/${key.failures}✗",
+                              fontSize = 11.5.sp,
+                              color = palette.inkMuted,
+                            )
+                          }
                         }
-                        Text(
-                          text = "${key.successes}✓/${key.failures}✗",
-                          fontSize = 11.5.sp,
-                          color = palette.inkMuted,
-                        )
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                       }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    if (unhealthyKeysCount == 0) {
+                      Text(
+                        text = "Reset Cooldowns",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent,
+                        modifier = Modifier
+                          .align(Alignment.End)
+                          .clickable(onClick = onResetKeyCooldowns),
+                      )
+                    }
                   }
                 }
               }
@@ -363,15 +553,23 @@ fun DevDashboardScreen(
           }
         }
 
-        // TAB 1: PLAYERS (All signups + tap to inspect, reset/cut quota, message)
+        // TAB 1: PLAYERS (Search + quick filters + remaining ink visibility)
         1 -> {
-          val filteredPlayers = remember(data.players, playerSearch) {
+          val filteredPlayers = remember(data.players, playerSearch, playerFilter) {
             val q = playerSearch.trim().lowercase()
-            if (q.isBlank()) data.players
-            else data.players.filter {
-              it.email.lowercase().contains(q) ||
-                it.tier.lowercase().contains(q) ||
-                it.stories.any { s -> s.title.lowercase().contains(q) }
+            data.players.filter { p ->
+              val matchesSearch = q.isBlank() ||
+                p.email.lowercase().contains(q) ||
+                p.tier.lowercase().contains(q) ||
+                p.stories.any { s -> s.title.lowercase().contains(q) }
+              val matchesFilter = when (playerFilter) {
+                "ACTIVE" -> p.turns24h > 0 || p.turns7d > 0
+                "HIT_CAP" -> p.remainingToday == 0 && (p.turns24h > 0 || p.dailyCap == 0)
+                "PAID_BETA" -> p.tier == "BETA" || p.tier == "PAID" || p.tier == "DEV"
+                "IDLE" -> p.turns7d == 0
+                else -> true
+              }
+              matchesSearch && matchesFilter
             }
           }
           LazyColumn(
@@ -380,28 +578,59 @@ fun DevDashboardScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             item {
-              BasicTextField(
-                value = playerSearch,
-                onValueChange = { playerSearch = it },
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 14.sp, color = palette.ink),
-                cursorBrush = SolidColor(palette.accent),
-                decorationBox = { inner ->
-                  Box(
-                    modifier = Modifier
-                      .fillMaxWidth()
-                      .clip(RoundedCornerShape(10.dp))
-                      .background(palette.card)
-                      .border(1.dp, hairline, RoundedCornerShape(10.dp))
-                      .padding(horizontal = 12.dp, vertical = 10.dp),
-                  ) {
-                    if (playerSearch.isEmpty()) {
-                      Text("Search email, tier, or book...", fontSize = 13.5.sp, color = palette.inkMuted)
+              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicTextField(
+                  value = playerSearch,
+                  onValueChange = { playerSearch = it },
+                  singleLine = true,
+                  textStyle = TextStyle(fontSize = 14.sp, color = palette.ink),
+                  cursorBrush = SolidColor(palette.accent),
+                  decorationBox = { inner ->
+                    Box(
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.card)
+                        .border(1.dp, hairline, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                      if (playerSearch.isEmpty()) {
+                        Text("Search email, tier, or book...", fontSize = 13.5.sp, color = palette.inkMuted)
+                      }
+                      inner()
                     }
-                    inner()
+                  },
+                )
+                FlowRow(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  listOf(
+                    "ALL" to "All",
+                    "ACTIVE" to "Active",
+                    "HIT_CAP" to "Hit Cap",
+                    "PAID_BETA" to "Beta/Paid",
+                    "IDLE" to "Idle",
+                  ).forEach { (key, label) ->
+                    val selected = playerFilter == key
+                    Box(
+                      modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(if (selected) palette.accent else palette.card)
+                        .border(1.dp, if (selected) palette.accent else hairline, RoundedCornerShape(99.dp))
+                        .clickable { playerFilter = key }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                      Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) palette.onAccent else palette.inkMuted,
+                      )
+                    }
                   }
-                },
-              )
+                }
+              }
             }
             if (filteredPlayers.isEmpty()) {
               item {
@@ -415,6 +644,10 @@ fun DevDashboardScreen(
             } else {
               items(filteredPlayers, key = { it.userId.ifBlank { it.email } }) { player ->
                 val activeStory = player.stories.firstOrNull()
+                val inkLabel = when {
+                  player.effectiveDailyCap == 0 -> "Paused"
+                  else -> "${player.remainingToday}/${player.effectiveDailyCap} left"
+                }
                 Column(
                   modifier = Modifier
                     .fillMaxWidth()
@@ -452,15 +685,9 @@ fun DevDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                   ) {
                     Text(
-                      text = buildString {
-                        append("${player.turns24h}p today")
-                        if (player.turns7d > player.turns24h) append(" · ${player.turns7d}p 7d")
-                        append(" · ${player.stories.size} ${if (player.stories.size == 1) "book" else "books"}")
-                        if (player.dailyCap == 0) append(" · PAUSED")
-                        else if (player.dailyCap != null) append(" · Cap ${player.dailyCap}/d")
-                      },
+                      text = "${player.turns24h}p today · Ink $inkLabel · ${player.stories.size} ${if (player.stories.size == 1) "book" else "books"}",
                       fontSize = 12.sp,
-                      color = palette.inkMuted,
+                      color = if (player.remainingToday == 0) palette.accent else palette.inkMuted,
                     )
                     Text(
                       text = formatRelativeIso(player.lastActiveAt ?: player.createdAt),
@@ -489,8 +716,21 @@ fun DevDashboardScreen(
           }
         }
 
-        // TAB 2: INBOX (Errors, Activity [New Signups & Completed], Feedback — all with timestamps)
+        // TAB 2: INBOX (Grouped crashes, activity, feedback)
         2 -> {
+          val groupedCrashes = remember(data.crashes) {
+            data.crashes
+              .groupBy { "${it.screenName.trim()}::${it.errorTitle.trim()}" }
+              .map { (groupKey, items) ->
+                val newest = items.maxByOrNull { it.createdAt } ?: items.first()
+                GroupedCrash(
+                  key = groupKey,
+                  primary = newest,
+                  count = items.size,
+                  ids = items.map { it.id },
+                )
+              }
+          }
           LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
@@ -510,7 +750,7 @@ fun DevDashboardScreen(
             }
 
             if (inboxFilter == "ALL" || inboxFilter == "CRASHES") {
-              if (data.crashes.isNotEmpty()) {
+              if (groupedCrashes.isNotEmpty()) {
                 item {
                   Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -527,8 +767,9 @@ fun DevDashboardScreen(
                     )
                   }
                 }
-                items(data.crashes, key = { "crash_${it.id}" }) { crash ->
-                  val expanded = expandedCrashId == crash.id
+                items(groupedCrashes, key = { "crash_grp_${it.key}_${it.primary.id}" }) { grp ->
+                  val crash = grp.primary
+                  val expanded = expandedCrashKey == grp.key
                   val versionLabel = if (crash.appVersion.equals("server", ignoreCase = true)) {
                     "Server"
                   } else {
@@ -540,7 +781,7 @@ fun DevDashboardScreen(
                       .clip(RoundedCornerShape(12.dp))
                       .background(palette.card)
                       .border(1.dp, hairline, RoundedCornerShape(12.dp))
-                      .clickable { expandedCrashId = if (expanded) null else crash.id }
+                      .clickable { expandedCrashKey = if (expanded) null else grp.key }
                       .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                   ) {
@@ -556,19 +797,43 @@ fun DevDashboardScreen(
                         color = if (crash.isFatal) Color(0xFFC62828) else palette.accent,
                       )
                       Text(
-                        text = "Resolve",
+                        text = if (grp.count > 1) "Resolve (${grp.count})" else "Resolve",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.accent,
-                        modifier = Modifier.clickable { onResolveCrash(crash.id, false) },
+                        modifier = Modifier.clickable {
+                          grp.ids.forEach { id -> onResolveCrash(id, false) }
+                        },
                       )
                     }
-                    Text(
-                      text = crash.errorTitle,
-                      fontSize = 14.sp,
-                      fontWeight = FontWeight.SemiBold,
-                      color = palette.ink,
-                    )
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text(
+                        text = crash.errorTitle,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.ink,
+                        modifier = Modifier.weight(1f),
+                      )
+                      if (grp.count > 1) {
+                        Box(
+                          modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(palette.accent.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                          Text(
+                            text = "×${grp.count}",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.accent,
+                          )
+                        }
+                      }
+                    }
                     Row(
                       modifier = Modifier.fillMaxWidth(),
                       horizontalArrangement = Arrangement.SpaceBetween,
@@ -718,7 +983,7 @@ fun DevDashboardScreen(
           }
         }
 
-        // TAB 3: CONTROLS (Global Announcement + Version + Testers)
+        // TAB 3: CONTROLS (Clean separation: Broadcast Banner, Release Config, Access & Testers)
         else -> {
           LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -735,29 +1000,70 @@ fun DevDashboardScreen(
                   .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                SectionLabel("GLOBAL ANNOUNCEMENT & UPDATE")
-                SmallConfigField("Global Announcement (slides down on Home; blank to clear)", cfgNotice) { cfgNotice = it }
-                SmallConfigField("Latest Version (e.g. 7.4.5)", cfgVersion) { cfgVersion = it }
-                SmallConfigField("APK Download URL", cfgUrl) { cfgUrl = it }
-                Box(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.accent)
-                    .clickable {
-                      cfgStatus = "Saving..."
-                      onUpdateAppConfig(cfgVersion, cfgUrl, cfgNotice) { ok ->
-                        cfgStatus = if (ok) "Saved announcement & config." else "Failed to save config."
-                      }
+                SectionLabel("BROADCAST BANNER")
+                SmallConfigField("Message shown at top of Home", cfgNotice) { cfgNotice = it }
+                if (cfgNotice.isNotBlank()) {
+                  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Home Preview", fontSize = 11.sp, color = palette.inkMuted)
+                    Row(
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.accent.copy(alpha = 0.12f))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text(
+                        text = cfgNotice,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        color = palette.ink,
+                        modifier = Modifier.weight(1f),
+                      )
+                      Text("×", fontSize = 16.sp, color = palette.inkMuted)
                     }
-                    .padding(vertical = 12.dp),
-                  contentAlignment = Alignment.Center,
+                  }
+                }
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                  Text("Publish / Save", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.onAccent)
+                  Box(
+                    modifier = Modifier
+                      .weight(1f)
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(palette.accent)
+                      .clickable {
+                        noticeStatus = "Publishing..."
+                        onUpdateAppConfig(data.appConfig.latestVersion, data.appConfig.apkUrl, cfgNotice.trim()) { ok ->
+                          noticeStatus = if (ok) "Notice published." else "Failed to publish notice."
+                        }
+                      }
+                      .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text("Publish Notice", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = palette.onAccent)
+                  }
+                  Box(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(palette.canvas)
+                      .border(1.dp, hairline, RoundedCornerShape(10.dp))
+                      .clickable {
+                        cfgNotice = ""
+                        noticeStatus = "Clearing..."
+                        onUpdateAppConfig(data.appConfig.latestVersion, data.appConfig.apkUrl, "") { ok ->
+                          noticeStatus = if (ok) "Banner cleared." else "Failed to clear banner."
+                        }
+                      }
+                      .padding(horizontal = 16.dp, vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text("Clear", fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = palette.inkMuted)
+                  }
                 }
-                cfgStatus?.let {
-                  Text(text = it, fontSize = 12.5.sp, color = palette.accent)
-                }
+                noticeStatus?.let { Text(text = it, fontSize = 12.5.sp, color = palette.accent) }
               }
             }
 
@@ -771,7 +1077,40 @@ fun DevDashboardScreen(
                   .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                SectionLabel("ADD / UPDATE TESTER")
+                SectionLabel("APP RELEASE CONFIG")
+                SmallConfigField("Latest Version (e.g. 8.1.0)", cfgVersion) { cfgVersion = it }
+                SmallConfigField("APK Download URL", cfgUrl) { cfgUrl = it }
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.accent)
+                    .clickable {
+                      releaseStatus = "Saving..."
+                      onUpdateAppConfig(cfgVersion.trim(), cfgUrl.trim(), data.appConfig.noticeMessage) { ok ->
+                        releaseStatus = if (ok) "Saved release info." else "Failed to save release info."
+                      }
+                    }
+                    .padding(vertical = 11.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text("Save Release Info", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = palette.onAccent)
+                }
+                releaseStatus?.let { Text(text = it, fontSize = 12.5.sp, color = palette.accent) }
+              }
+            }
+
+            item {
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(palette.card)
+                  .border(1.dp, hairline, RoundedCornerShape(12.dp))
+                  .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                SectionLabel("ACCESS & TESTERS")
                 BasicTextField(
                   value = testerEmail,
                   onValueChange = { testerEmail = it },
@@ -822,13 +1161,39 @@ fun DevDashboardScreen(
                         if (ok) testerEmail = ""
                       }
                     }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 11.dp),
                   contentAlignment = Alignment.Center,
                 ) {
-                  Text("Apply", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.onAccent)
+                  Text("Apply", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = palette.onAccent)
                 }
-                testerStatus?.let {
-                  Text(text = it, fontSize = 12.5.sp, color = palette.accent)
+                testerStatus?.let { Text(text = it, fontSize = 12.5.sp, color = palette.accent) }
+
+                if (data.testers.isNotEmpty()) {
+                  HorizontalDivider(color = hairline)
+                  data.testers.forEach { t ->
+                    val isLockedDev = t.badgeLabel.equals("Dev", ignoreCase = true)
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text(
+                        text = t.email,
+                        fontSize = 12.5.sp,
+                        color = palette.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                      )
+                      Spacer(Modifier.size(8.dp))
+                      Text(
+                        text = if (isLockedDev) "Locked Dev" else t.badgeLabel,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isLockedDev) palette.accent else palette.inkMuted,
+                      )
+                    }
+                  }
                 }
               }
             }
@@ -838,7 +1203,6 @@ fun DevDashboardScreen(
     }
   }
 
-  // Player Detail Sheet (inspect stories, reset/cut quota, switch tier, send private pop-up)
   val inspectedPlayer = remember(data?.players, selectedPlayerId) {
     data?.players?.firstOrNull { it.userId == selectedPlayerId }
   }
@@ -900,18 +1264,21 @@ private fun PlayerDetailSheet(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
+        val inkValue = if (player.effectiveDailyCap == 0) {
+          "Paused"
+        } else {
+          "${player.remainingToday}/${player.effectiveDailyCap}"
+        }
+        val inkSub = if (player.dailyCap != null && player.dailyCap > 0) {
+          "Custom cap"
+        } else if (player.effectiveDailyCap == 0) {
+          "Blocked"
+        } else {
+          "Left today"
+        }
+        StatTile("Ink Left", inkValue, inkSub, Modifier.weight(1f))
         StatTile("Today", "${player.turns24h}p", "7d: ${player.turns7d}p", Modifier.weight(1f))
-        StatTile("Books", "${player.stories.size}", "${player.stories.count { it.state == "COMPLETED" }} finished", Modifier.weight(1f))
-        StatTile(
-          "Daily Cap",
-          when (player.dailyCap) {
-            null -> "Auto"
-            0 -> "Paused"
-            else -> "${player.dailyCap}p"
-          },
-          "Active ${formatRelativeIso(player.lastActiveAt)}",
-          Modifier.weight(1f),
-        )
+        StatTile("Books", "${player.stories.size}", "${player.stories.count { it.state == "COMPLETED" }} done", Modifier.weight(1f))
       }
 
       if (player.preferredGenres.isNotEmpty() || player.customGenres.isNotEmpty()) {
@@ -989,9 +1356,21 @@ private fun PlayerDetailSheet(
               onSetQuota(null) { ok, err -> statusMsg = if (ok) "Default quota restored." else (err ?: "Failed.") }
             }
           } else {
-            ActionChip("Cut / Pause Ink (0/day)") {
+            ActionChip("Pause Ink (0/day)") {
               statusMsg = "Pausing..."
               onSetQuota(0) { ok, err -> statusMsg = if (ok) "Player quota paused (0/day)." else (err ?: "Failed.") }
+            }
+          }
+          listOf(10, 25, 50).forEach { preset ->
+            ActionChip("${preset}/day") {
+              statusMsg = "Updating cap..."
+              onSetQuota(preset) { ok, err -> statusMsg = if (ok) "Daily cap set to $preset." else (err ?: "Failed.") }
+            }
+          }
+          if (player.dailyCap != null && player.dailyCap != 0) {
+            ActionChip("Default Cap") {
+              statusMsg = "Restoring..."
+              onSetQuota(null) { ok, err -> statusMsg = if (ok) "Default cap restored." else (err ?: "Failed.") }
             }
           }
           if (player.tier != "BETA" && player.tier != "DEV") {
@@ -1066,6 +1445,63 @@ private fun PlayerDetailSheet(
 
       statusMsg?.let {
         Text(text = it, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = palette.accent)
+      }
+    }
+  }
+}
+
+@Composable
+private fun AttentionChip(label: String, onClick: () -> Unit) {
+  val palette = LocalEchoesPalette.current
+  Box(
+    modifier = Modifier
+      .clip(RoundedCornerShape(8.dp))
+      .background(palette.card)
+      .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+      .clickable(onClick = onClick)
+      .padding(horizontal = 10.dp, vertical = 6.dp),
+  ) {
+    Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.accent)
+  }
+}
+
+@Composable
+private fun HeroMetric(label: String, value: String, sub: String) {
+  val palette = LocalEchoesPalette.current
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(text = label, fontSize = 11.5.sp, color = palette.inkMuted)
+    Text(text = value, style = EchoesType.titleSerif.copy(fontSize = 23.sp), color = palette.ink)
+    Text(text = sub, fontSize = 11.sp, color = palette.inkMuted)
+  }
+}
+
+@Composable
+private fun FunnelBarRow(label: String, value: Int, maxTotal: Int, barColor: Color) {
+  val palette = LocalEchoesPalette.current
+  val fraction = (value.toFloat() / maxTotal.toFloat()).coerceIn(0f, 1f)
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(text = label, fontSize = 12.5.sp, color = palette.ink)
+      Text(text = "$value", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = palette.ink)
+    }
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(6.dp)
+        .clip(RoundedCornerShape(99.dp))
+        .background(palette.ink.copy(alpha = 0.08f)),
+    ) {
+      if (fraction > 0f) {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth(fraction)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(99.dp))
+            .background(barColor),
+        )
       }
     }
   }
@@ -1150,27 +1586,18 @@ private fun WrappedMetricRow(label: String, value: String) {
 }
 
 @Composable
-private fun FunnelStat(label: String, value: String) {
-  val palette = LocalEchoesPalette.current
-  Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Text(text = value, style = EchoesType.titleSerif.copy(fontSize = 20.sp), color = palette.ink)
-    Text(text = label, fontSize = 11.5.sp, color = palette.inkMuted)
-  }
-}
-
-@Composable
 private fun StatTile(label: String, value: String, sub: String, modifier: Modifier = Modifier) {
   val palette = LocalEchoesPalette.current
   Column(
     modifier = modifier
       .clip(RoundedCornerShape(10.dp))
-      .background(palette.card)
+      .background(palette.canvas)
       .border(1.dp, palette.ink.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
       .padding(10.dp),
     verticalArrangement = Arrangement.spacedBy(2.dp),
   ) {
     Text(text = label, fontSize = 11.sp, color = palette.inkMuted)
-    Text(text = value, style = EchoesType.titleSerif.copy(fontSize = 19.sp), color = palette.ink)
+    Text(text = value, style = EchoesType.titleSerif.copy(fontSize = 18.sp), color = palette.ink)
     Text(text = sub, fontSize = 10.5.sp, color = palette.inkMuted)
   }
 }

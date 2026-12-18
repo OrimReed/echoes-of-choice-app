@@ -152,13 +152,13 @@ fun IdentitySetupScreen(
           Text("Your Ex", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.inkMuted)
           IdentitySelectRow(
             title = "Claire Brooks (Woman)",
-            subtitle = "She's the maid of honor, arriving with her fiancé Daniel.",
+            subtitle = "Your ex—packing up the Linden Street apartment you used to share.",
             selected = loveInterest == "WOMAN",
             onClick = { loveInterest = "WOMAN" },
           )
           IdentitySelectRow(
             title = "Lucas Brooks (Man)",
-            subtitle = "He's the best man, arriving with his fiancée Hannah.",
+            subtitle = "Your ex—packing up the Linden Street apartment you used to share.",
             selected = loveInterest == "MAN",
             onClick = { loveInterest = "MAN" },
           )

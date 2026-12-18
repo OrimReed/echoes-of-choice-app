@@ -183,7 +183,7 @@ object FeaturedBookCatalog {
       actNumber = 1,
       sceneNumber = 1,
       beatType = BeatType.DIALOGUE_ACTION,
-      proseText = "You push open a heavy oak door and step into a quiet, sunlit study. Sunlight falls across a cedar table, two chairs, and a worn notebook sitting near the edge.\n\nA young man leans against the far side of the table, watching you with a calm, careful smile. \"I'm Orim Reed,\" he says, catching your glance. \"An uncommon name, I know—Orim means light in Hebrew, and every story in Echoes starts with a small spark.\"\n\nHe nods toward the empty chair across from him. \"Take a seat, if you'd like.\"",
+      proseText = "You push open the heavy oak door into a quiet study. Late-afternoon sun falls across a cedar table, two chairs, and a leather notebook near the edge.\n\nA young man stands by the tall bookshelves, a pen still uncapped between his fingers. \"I'm Orim,\" he says, closing the book he was marking. \"You made good time. Take a chair if you'd like—or look around first.\"",
       choices = listOf(
         "Pull out the chair and sit down.",
         "Stay standing by the table.",
