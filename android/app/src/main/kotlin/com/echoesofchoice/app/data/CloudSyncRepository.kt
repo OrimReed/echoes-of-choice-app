@@ -35,6 +35,7 @@ class CloudSyncRepository(
     }
     for (rawSnap in cloudList) {
       val cloudSnap = runCatching { syncJson.decodeFromString<FullSaveSnapshot>(rawSnap) }.getOrNull() ?: continue
+      if (cloudSnap.run.id == "orim_guide") continue
       val localSnap = db.loadSnapshot(cloudSnap.run.id)
       val isNewActive = localSnap == null &&
         cloudSnap.run.id != "orim_guide" &&

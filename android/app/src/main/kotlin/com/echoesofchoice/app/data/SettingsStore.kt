@@ -69,6 +69,25 @@ class SettingsStore(private val context: Context) {
     prefs.edit().putLong("last_update_check_ms", ms).apply()
   }
 
+  // Device-scoped update/beta preferences (intentionally preserved across sign-out)
+  fun isBetaChannelEnabled(): Boolean = prefs.getBoolean("beta_channel_enabled", false)
+
+  fun setBetaChannelEnabled(enabled: Boolean) {
+    prefs.edit().putBoolean("beta_channel_enabled", enabled).apply()
+  }
+
+  fun getLastNotifiedVersionCode(): Int = prefs.getInt("last_notified_version_code", 0)
+
+  fun setLastNotifiedVersionCode(code: Int) {
+    prefs.edit().putInt("last_notified_version_code", code).apply()
+  }
+
+  fun getDismissedUpdateVersionCode(): Int = prefs.getInt("dismissed_update_version_code", 0)
+
+  fun setDismissedUpdateVersionCode(code: Int) {
+    prefs.edit().putInt("dismissed_update_version_code", code).apply()
+  }
+
   fun getLastBookTitle(): String = prefs.getString("last_book_title", "") ?: ""
 
   fun setLastBookTitle(title: String) {

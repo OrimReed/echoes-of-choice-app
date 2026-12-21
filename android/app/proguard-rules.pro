@@ -26,3 +26,18 @@
 # OkHttp / JSR-305
 -dontwarn javax.annotation.**
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
+
+# WorkManager workers
+-keep class com.echoesofchoice.app.notifications.** extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# Room / WorkManager database reflection constructors (R8 full mode strips <init>() without this)
+-keep class * extends androidx.room.RoomDatabase {
+    public <init>();
+}
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+    *;
+}
+

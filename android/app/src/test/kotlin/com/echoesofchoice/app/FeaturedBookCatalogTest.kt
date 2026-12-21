@@ -9,7 +9,7 @@ import org.junit.Test
 class FeaturedBookCatalogTest {
 
   @Test
-  fun parseFeaturedBooksJsonDecodesSupabaseRowsAndDefaultStoryLengths() {
+  fun parseFeaturedBooksJsonDecodesSupabaseRowsPresentationAndLengths() {
     val raw = """
       [
         {
@@ -24,14 +24,19 @@ class FeaturedBookCatalogTest {
           "skills": ["Leadership", "Tactics"],
           "skill_descriptions": {"Leadership": "Keep weary troops steady."},
           "recommended_skill_points": {"Leadership": 12, "Tactics": 10},
-          "default_story_length": "EPIC"
+          "default_story_length": "EPIC",
+          "cover_image_url": "https://example.supabase.co/storage/v1/object/public/book-covers/iron.webp",
+          "font_mood": "CLASSIC",
+          "cover_palette": "slate",
+          "cover_emblem": "compass"
         },
         {
           "id": "home_before_midnight",
           "title": "Home Before Midnight",
           "genre_label": "Christmas Slice of Life",
           "hook": "Twenty-four hours before Christmas Eve.",
-          "default_story_length": "SHORT"
+          "default_story_length": "SHORT",
+          "cover_image_url": "http://insecure.example.com/bad.jpg"
         }
       ]
     """.trimIndent()
@@ -45,19 +50,19 @@ class FeaturedBookCatalogTest {
     assertEquals(2, epicBook.skills.size)
     assertEquals(12, epicBook.recommendedSkillPoints["Leadership"])
     assertEquals("Keep weary troops steady.", epicBook.skillDescriptions["Leadership"])
+    assertEquals("CLASSIC", epicBook.fontMood)
+    assertEquals("slate", epicBook.coverPalette)
+    assertEquals("compass", epicBook.coverEmblem)
+    assertTrue(epicBook.coverImageUrl.startsWith("https://"))
 
     val shortBook = parsed[1]
     assertEquals("home_before_midnight", shortBook.id)
     assertEquals(StoryLength.SHORT, shortBook.defaultStoryLength)
+    assertEquals("", shortBook.coverImageUrl) // Insecure http:// rejected
   }
 
   @Test
-  fun orimGuideAndDefaultSkillDescriptionsWorkOffline() {
-    val (snap, opening) = FeaturedBookCatalog.createOrimGuideRun("Oscar")
-    assertEquals("orim_guide", snap.run.id)
-    assertEquals("Oscar", snap.character.name)
-    assertEquals(3, opening.choices.size)
-
+  fun defaultSkillDescriptionsWorkOffline() {
     val descs = FeaturedBookCatalog.defaultSkillDescriptions(listOf("Observation", "Leadership", "CustomSkill"))
     assertTrue(descs["Observation"]?.isNotBlank() == true)
     assertTrue(descs["Leadership"]?.isNotBlank() == true)

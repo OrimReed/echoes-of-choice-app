@@ -220,7 +220,7 @@ fun StoryScreen(
       )
 
       if (!isOrimGuide) {
-        val totalChapters = when (snapshot.run.storyLength) {
+        val totalChapters = snapshot.run.authorChapterCount?.takeIf { it > 0 } ?: when (snapshot.run.storyLength) {
           com.echoesofchoice.app.domain.StoryLength.SHORT -> 3
           com.echoesofchoice.app.domain.StoryLength.FULL -> 5
           com.echoesofchoice.app.domain.StoryLength.EPIC -> 8
@@ -352,18 +352,20 @@ fun StoryScreen(
         }
         PageTurnBreath(color = palette.accent)
       } else if (latestTurn == null && chapterTransition != null) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "CHAPTER ${snapshot.run.currentAct}",
+            text = "END OF CHAPTER ${snapshot.run.currentAct}",
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
+            letterSpacing = 1.4.sp,
             color = palette.accent,
           )
-          if (snapshot.run.chapterTitle.isNotBlank()) {
+          if (chapterTransition.completedLabel.isNotBlank() &&
+            !chapterTransition.completedLabel.startsWith("Chapter ", ignoreCase = true)
+          ) {
             Text(
-              text = snapshot.run.chapterTitle,
-              style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 28.sp),
+              text = chapterTransition.completedLabel,
+              style = EchoesType.displayTitle(snapshot.run.fontMood).copy(fontSize = 24.sp, lineHeight = 30.sp),
               color = palette.ink,
             )
           }
@@ -382,7 +384,7 @@ fun StoryScreen(
           contentAlignment = Alignment.Center,
         ) {
           Text(
-            text = "Begin ${chapterTransition.nextLabel}",
+            text = "Begin Chapter ${snapshot.run.currentAct + 1}",
             fontSize = 15.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.onAccent,
@@ -390,22 +392,37 @@ fun StoryScreen(
         }
       } else if (latestTurn != null) {
         val proseProgress = if (isActOpening) (openingReveal.value / 0.55f).coerceIn(0f, 1f) else 1f
-        if (isActOpening && !isOrimGuide && snapshot.run.currentAct > 1) {
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (isActOpening && !isOrimGuide) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(top = 6.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
             Text(
               text = "CHAPTER ${snapshot.run.currentAct}",
               fontSize = 11.5.sp,
               fontWeight = FontWeight.Bold,
-              letterSpacing = 1.2.sp,
+              letterSpacing = 1.5.sp,
               color = palette.accent,
             )
-            if (snapshot.run.chapterTitle.isNotBlank()) {
+            val displayChapterTitle = snapshot.run.chapterTitle
+              .takeIf { it.isNotBlank() && !it.startsWith("Chapter ", ignoreCase = true) }
+              ?: snapshot.run.chapterSpine.firstOrNull { it.chapter == snapshot.run.currentAct }?.label
+                ?.takeIf { it.isNotBlank() && !it.startsWith("Chapter ", ignoreCase = true) }
+            if (!displayChapterTitle.isNullOrBlank()) {
               Text(
-                text = snapshot.run.chapterTitle,
-                style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                text = displayChapterTitle,
+                style = EchoesType.displayTitle(snapshot.run.fontMood).copy(fontSize = 26.sp, lineHeight = 32.sp),
                 color = palette.ink,
               )
             }
+            Box(
+              modifier = Modifier
+                .width(34.dp)
+                .height(1.5.dp)
+                .background(palette.accent.copy(alpha = 0.65f)),
+            )
           }
         }
         // Optional in-world artifact (letter, ledger, message) — clean typographic inset, no left border stripe
@@ -433,9 +450,10 @@ fun StoryScreen(
             }
             Text(
               text = latestTurn.artifactBody,
-              fontSize = (settings.proseSizeSp - 1f).sp,
-              lineHeight = (settings.proseSizeSp * 1.45f).sp,
-              fontStyle = FontStyle.Italic,
+              style = EchoesType.prose(settings.proseSizeSp - 1f).copy(
+                lineHeight = (settings.proseSizeSp * 1.48f).sp,
+                fontStyle = FontStyle.Italic,
+              ),
               color = palette.ink,
             )
           }
@@ -779,7 +797,7 @@ fun StoryScreen(
                 ) {
                   BasicTextField(
                     value = customInput,
-                    onValueChange = onCustomInputChange,
+                    onValueChange = { onCustomInputChange(it.take(150)) },
                     modifier = Modifier
                       .fillMaxWidth()
                       .focusRequester(inputFocusRequester),

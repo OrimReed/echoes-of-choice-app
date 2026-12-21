@@ -142,24 +142,6 @@ class EchoesDatabaseHelper(context: Context) :
     return results
   }
 
-  fun searchArchive(runId: String, keyword: String, limit: Int = 5): List<TurnRecord> {
-    val db = readableDatabase
-    val escaped = keyword.replace("%", "").replace("_", "").trim()
-    if (escaped.isEmpty()) return emptyList()
-    val results = mutableListOf<TurnRecord>()
-    db.rawQuery(
-      "SELECT turn_json FROM turn_archives WHERE run_id = ? AND turn_json LIKE ? ORDER BY created_at_ms DESC LIMIT ?",
-      arrayOf(runId, "%$escaped%", limit.toString()),
-    ).use { cursor ->
-      while (cursor.moveToNext()) {
-        runCatching { json.decodeFromString<TurnRecord>(cursor.getString(0)) }
-          .getOrNull()
-          ?.let(results::add)
-      }
-    }
-    return results
-  }
-
   fun deleteRun(runId: String) {
     val db = writableDatabase
     db.beginTransaction()

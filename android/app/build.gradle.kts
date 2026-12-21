@@ -14,8 +14,8 @@ android {
     applicationId = "com.echoesofchoice.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 44
-    versionName = "9.0.0"
+    versionCode = 47
+    versionName = "9.1.0"
   }
 
   val keystorePropsFile = System.getenv("ECHOES_KEYSTORE_PROPS")?.let(::file)
@@ -87,6 +87,9 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   debugImplementation(libs.androidx.compose.ui.tooling)
 
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.coil.compose)
+  implementation(libs.coil.network.okhttp)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.okhttp)
 

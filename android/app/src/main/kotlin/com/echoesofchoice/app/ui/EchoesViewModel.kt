@@ -32,12 +32,12 @@ import com.echoesofchoice.app.data.ExportAndUpdateHelper
 import com.echoesofchoice.app.data.ExportFormat
 import com.echoesofchoice.app.data.FeaturedBookCatalog
 import com.echoesofchoice.app.data.FeaturedBookSummary
-import com.echoesofchoice.app.data.OrimAdvanceResult
 import com.echoesofchoice.app.data.ReaderStats
 import com.echoesofchoice.app.data.ReaderStatsCalculator
 import com.echoesofchoice.app.data.SavedPdfResult
 import com.echoesofchoice.app.data.SettingsStore
 import com.echoesofchoice.app.data.StoryTurnCoordinator
+import com.echoesofchoice.app.notifications.UpdateCheckWorker
 import com.echoesofchoice.app.engine.HubEngine
 import com.echoesofchoice.app.engine.HubOutcome
 import com.echoesofchoice.app.domain.CharacterState
@@ -61,7 +61,13 @@ sealed interface UpdateCheckState {
   data object Idle : UpdateCheckState
   data object Checking : UpdateCheckState
   data class UpToDate(val version: String) : UpdateCheckState
-  data class UpdateAvailable(val latestVersion: String, val releaseUrl: String) : UpdateCheckState
+  data class UpdateAvailable(
+    val latestVersion: String,
+    val releaseUrl: String,
+    val versionCode: Int = 0,
+    val isBeta: Boolean = false,
+    val isRequired: Boolean = false,
+  ) : UpdateCheckState
   data class Error(val message: String) : UpdateCheckState
 }
 
@@ -72,7 +78,7 @@ data class ChapterTransitionInfo(
 )
 
 enum class AppScreen {
-  AUTH, INTRO, HOME, FEATURED_CATALOG, READER_PROFILE, FINISHED_SHELF, BOOK_READER, STORY_COVER, IDENTITY_SETUP, SKILL_BUILD,
+  AUTH, INTRO, ORIM_GUIDE, HOME, FEATURED_CATALOG, READER_PROFILE, FINISHED_SHELF, BOOK_READER, STORY_COVER, IDENTITY_SETUP, SKILL_BUILD,
   CUSTOM_TALE, CUSTOM_PROLOGUE, STORY, PROFILE, SETTINGS, EPILOGUE, DEV_DASHBOARD,
 }
 
@@ -150,22 +156,17 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
   var updateCheckState by mutableStateOf<UpdateCheckState>(UpdateCheckState.Idle)
     private set
 
+  var betaUpdatesEnabled by mutableStateOf(settingsStore.isBetaChannelEnabled())
+    private set
+
+  var requiredUpdateInfo by mutableStateOf<UpdateCheckState.UpdateAvailable?>(null)
+    private set
+
+  val installedVersionCode: Int by lazy { ExportAndUpdateHelper.getInstalledVersionCode(application) }
+  val installedVersionName: String by lazy { ExportAndUpdateHelper.getInstalledVersionName(application) }
+
   val appVersionLabel: String by lazy {
-    runCatching {
-      val pm = application.packageManager
-      val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        pm.getPackageInfo(application.packageName, PackageManager.PackageInfoFlags.of(0))
-      } else {
-        @Suppress("DEPRECATION")
-        pm.getPackageInfo(application.packageName, 0)
-      }
-      val name = pkgInfo.versionName ?: "7.1.0"
-      val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkgInfo.longVersionCode else {
-        @Suppress("DEPRECATION")
-        pkgInfo.versionCode.toLong()
-      }
-      "v$name (Build $code)"
-    }.getOrDefault("v7.1.0")
+    "v$installedVersionName (Build $installedVersionCode)"
   }
 
   var settings by mutableStateOf(settingsStore.loadSettings())
@@ -305,8 +306,11 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     private set
 
   init {
+    // One-time cleanup of legacy local SQLite orim_guide rows from v9.0.0 and earlier
+    runCatching { db.deleteRun("orim_guide") }
     refreshLibrary()
     refreshFeaturedBooks()
+    runCatching { UpdateCheckWorker.schedule(application) }
     maybeAutoCheckUpdates()
     val guideDone = settingsStore.isOrimGuideDone()
     if (authSession != null) {
@@ -319,7 +323,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
         }
       }
     } else {
-      currentScreen = if (savedRuns.isEmpty() && !guideDone) AppScreen.INTRO else AppScreen.HOME
+      currentScreen = if (savedRuns.isEmpty() && !(onboardingCompleted || guideDone)) AppScreen.INTRO else AppScreen.HOME
     }
   }
 
@@ -799,17 +803,30 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     val twelveHoursMs = 12L * 60L * 60L * 1000L
     if (now - settingsStore.getLastUpdateCheckMs() < twelveHoursMs) return
     settingsStore.setLastUpdateCheckMs(now)
-    val currentName = appVersionLabel.removePrefix("v").substringBefore(" ").trim()
     viewModelScope.launch {
-      runCatching { ExportAndUpdateHelper.checkLatestGithubRelease(currentName) }
-        .onSuccess { res ->
-          if (res.isNewer) {
-            updateCheckState = UpdateCheckState.UpdateAvailable(
-              latestVersion = "v${res.latestVersion}",
-              releaseUrl = res.releaseUrl,
-            )
+      runCatching {
+        ExportAndUpdateHelper.checkForUpdates(
+          installedVersionName = installedVersionName,
+          installedVersionCode = installedVersionCode,
+          betaEnabled = betaUpdatesEnabled,
+        )
+      }.onSuccess { res ->
+        if (res.isNewer) {
+          val info = UpdateCheckState.UpdateAvailable(
+            latestVersion = ExportAndUpdateHelper.normalizeVersionLabel(res.latestVersion),
+            releaseUrl = res.releaseUrl,
+            versionCode = res.latestVersionCode,
+            isBeta = res.isBeta,
+            isRequired = res.isRequired,
+          )
+          if (res.isRequired) requiredUpdateInfo = info
+          val dismissedCode = settingsStore.getDismissedUpdateVersionCode()
+          if (res.isRequired || res.latestVersionCode > dismissedCode) {
+            updateBannerDismissed = false
+            updateCheckState = info
           }
         }
+      }
     }
   }
 
@@ -876,26 +893,49 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     navigateBack()
   }
 
+  fun setBetaUpdates(enabled: Boolean) {
+    betaUpdatesEnabled = enabled
+    settingsStore.setBetaChannelEnabled(enabled)
+    updateBannerDismissed = false
+    updateCheckState = UpdateCheckState.Idle
+    if (isNetworkAvailable()) {
+      checkForUpdates()
+    }
+  }
+
   fun checkForUpdates() {
     if (updateCheckState is UpdateCheckState.Checking) return
     if (!isNetworkAvailable()) {
       updateCheckState = UpdateCheckState.Error("Offline — connect to check")
       return
     }
-    val currentName = appVersionLabel.removePrefix("v").substringBefore(" ").trim()
     updateCheckState = UpdateCheckState.Checking
     viewModelScope.launch {
-      runCatching { ExportAndUpdateHelper.checkLatestGithubRelease(currentName) }
-        .onSuccess { res ->
-          updateCheckState = if (res.isNewer) {
-            UpdateCheckState.UpdateAvailable(latestVersion = "v${res.latestVersion}", releaseUrl = res.releaseUrl)
-          } else {
-            UpdateCheckState.UpToDate(version = "v$currentName")
-          }
+      runCatching {
+        ExportAndUpdateHelper.checkForUpdates(
+          installedVersionName = installedVersionName,
+          installedVersionCode = installedVersionCode,
+          betaEnabled = betaUpdatesEnabled,
+        )
+      }.onSuccess { res ->
+        if (res.isNewer) {
+          val info = UpdateCheckState.UpdateAvailable(
+            latestVersion = ExportAndUpdateHelper.normalizeVersionLabel(res.latestVersion),
+            releaseUrl = res.releaseUrl,
+            versionCode = res.latestVersionCode,
+            isBeta = res.isBeta,
+            isRequired = res.isRequired,
+          )
+          if (res.isRequired) requiredUpdateInfo = info
+          updateBannerDismissed = false
+          updateCheckState = info
+        } else {
+          requiredUpdateInfo = null
+          updateCheckState = UpdateCheckState.UpToDate(version = "v$installedVersionName")
         }
-        .onFailure {
-          updateCheckState = UpdateCheckState.Error("Could not check updates")
-        }
+      }.onFailure {
+        updateCheckState = UpdateCheckState.Error("Could not check updates")
+      }
     }
   }
 
@@ -903,18 +943,18 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     private set
 
   fun dismissUpdateBanner() {
+    val cur = updateCheckState as? UpdateCheckState.UpdateAvailable
+    if (cur != null && cur.versionCode > 0 && !cur.isRequired) {
+      settingsStore.setDismissedUpdateVersionCode(cur.versionCode)
+    }
     updateBannerDismissed = true
   }
 
   fun openReleaseUrl(url: String) {
-    if (!url.startsWith("https://github.com/")) return
-    val directUrl = if (url.endsWith(".apk", ignoreCase = true)) {
-      url
-    } else {
-      "https://github.com/OrimReed/echoes-of-choice-app/releases/latest/download/Echoes-of-Choice.apk"
-    }
+    val trimmed = url.trim()
+    if (!ExportAndUpdateHelper.isAllowedReleaseUrl(trimmed)) return
     val app = getApplication<Application>()
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(directUrl)).apply {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { app.startActivity(intent) }
@@ -1034,6 +1074,7 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       return
     }
     if (!isNetworkAvailable()) {
+      skillBuildError = "You're offline — reconnect to start."
       offlineErrorBanner = "You're offline — Reconnect to start."
       return
     }
@@ -1197,19 +1238,15 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  fun startOrimGuide(playerName: String = lastPlayerName.ifBlank { "Traveler" }) {
+  fun startOrimGuide(@Suppress("UNUSED_PARAMETER") playerName: String = lastPlayerName.ifBlank { "Traveler" }) {
     pendingChapterTransition = null
     lastFailedAction = null
-    val (snap, opening) = FeaturedBookCatalog.createOrimGuideRun(playerName)
-    cloudRepo.cacheRunLocally(snap, opening)
-    activeSnapshot = snap
-    activeTurns = listOf(opening)
-    customInputDraft = ""
-    customPrologueGenre = "Welcome"
-    customPrologueCta = "Enter"
-    pendingSkillSourceScreen = AppScreen.HOME
-    refreshLibrary()
-    navigateTo(AppScreen.CUSTOM_PROLOGUE)
+    navigateTo(AppScreen.ORIM_GUIDE)
+  }
+
+  fun completeOrimGuide() {
+    settingsStore.markOrimGuideDone()
+    navigateTo(AppScreen.HOME)
   }
 
   fun startCustomTale(
@@ -1596,70 +1633,6 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
       baseTrimmed
     }
 
-    if (snap.run.id == "orim_guide") {
-      val wasCustomTurn = isCustomTyped && activeTurns.lastOrNull()?.id == "orim_t3"
-      when (val res = coordinator.advanceOrimGuide(snap, activeTurns, trimmed)) {
-        is OrimAdvanceResult.CompletedGuide -> {
-          settingsStore.markOrimGuideDone()
-          val completed = snap.copy(
-            run = snap.run.copy(
-              lifecycleState = RunLifecycleState.COMPLETED,
-              lastUpdatedAtMs = System.currentTimeMillis(),
-            ),
-          )
-          db.saveSnapshot(completed)
-          activeSnapshot = null
-          activeTurns = emptyList()
-          refreshLibrary()
-          navigateTo(AppScreen.HOME)
-        }
-        is OrimAdvanceResult.NextTurn -> {
-          isGenerating = true
-          pendingActionEcho = trimmed
-          streamingText = ""
-          viewModelScope.launch {
-            val liveProse = if (wasCustomTurn && isNetworkAvailable() && authSession?.accessToken != null) {
-              aiClient.requestOrimGuideReaction(
-                userJwt = authSession!!.accessToken,
-                actionText = trimmed,
-                playerName = snap.character.name,
-                previousProse = activeTurns.lastOrNull()?.proseText.orEmpty(),
-                onRefreshToken = ::refreshJwtForClient,
-              )
-            } else {
-              null
-            }
-            val finalTurn = if (!liveProse.isNullOrBlank()) {
-              res.nextTurn.copy(proseText = liveProse)
-            } else {
-              res.nextTurn
-            }
-            cloudRepo.cacheRunLocally(res.updatedSnapshot, finalTurn)
-            val fullText = finalTurn.proseText
-            if (settings.streamLive && fullText.length > 24) {
-              delay(120)
-              val words = fullText.split(" ")
-              val step = (words.size / 14).coerceAtLeast(2)
-              var idx = 0
-              while (idx < words.size) {
-                idx = (idx + step).coerceAtMost(words.size)
-                streamingText = words.take(idx).joinToString(" ")
-                delay(38)
-              }
-            } else {
-              delay(220)
-            }
-            activeSnapshot = res.updatedSnapshot
-            activeTurns = activeTurns + finalTurn
-            streamingText = ""
-            pendingActionEcho = null
-            isGenerating = false
-          }
-        }
-      }
-      return
-    }
-
     if (!isNetworkAvailable()) {
       lastFailedAction = trimmed to isCustomTyped
       offlineBannerRetryable = true
@@ -1769,9 +1742,6 @@ class EchoesViewModel(application: Application) : AndroidViewModel(application) 
     authError = message
     currentScreen = AppScreen.AUTH
   }
-
-  fun exportStoryPdfUri(snapshot: FullSaveSnapshot, format: ExportFormat = ExportFormat.FINISHED_BOOK): Uri =
-    ExportAndUpdateHelper.exportStoryPdfUri(getApplication(), db, snapshot, format)
 
   private suspend fun ensureAllTurnsCachedLocally(snapshot: FullSaveSnapshot): List<TurnRecord> {
     val localTurns = withContext(Dispatchers.IO) { db.getAllTurnsForRun(snapshot.run.id) }

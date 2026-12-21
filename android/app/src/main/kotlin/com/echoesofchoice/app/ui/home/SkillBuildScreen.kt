@@ -56,7 +56,7 @@ fun SkillBuildScreen(
   onBeginStory: (Map<String, Int>) -> Unit,
   onBack: () -> Unit,
 ) {
-  BackHandler(onBack = onBack)
+  BackHandler(enabled = !isSubmitting, onBack = onBack)
 
   val palette = LocalEchoesPalette.current
   val hairline = palette.ink.copy(alpha = 0.12f)
@@ -136,9 +136,9 @@ fun SkillBuildScreen(
         text = "Back",
         fontSize = 14.sp,
         fontWeight = FontWeight.Medium,
-        color = palette.inkMuted,
+        color = palette.inkMuted.copy(alpha = if (isSubmitting) 0.4f else 1f),
         modifier = Modifier
-          .clickable(onClick = onBack)
+          .clickable(enabled = !isSubmitting, onClick = onBack)
           .padding(vertical = 4.dp),
       )
       Text(

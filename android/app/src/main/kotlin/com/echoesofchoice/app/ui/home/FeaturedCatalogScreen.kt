@@ -42,10 +42,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.echoesofchoice.app.data.FeaturedBookSummary
+import com.echoesofchoice.app.ui.components.BookCoverCard
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.RunLifecycleState
 import com.echoesofchoice.app.domain.StoryLength
-import com.echoesofchoice.app.ui.theme.CoverPillTint
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 
@@ -220,85 +220,29 @@ fun FeaturedCatalogScreen(
         items(visibleBooks, key = { it.id }) { story ->
           val isReadingThis = activeRuns.any { it.run.title.equals(story.title, ignoreCase = true) }
           val isMatch = !isReadingThis && isPreferredMatch(story)
-          Box(
+          BookCoverCard(
+            title = story.title,
+            bookId = story.id,
+            coverImageUrl = story.coverImageUrl,
+            fontMood = story.fontMood,
+            coverPalette = story.coverPalette,
+            coverEmblem = story.coverEmblem,
+            fallbackColorKey = story.id,
+            topLabel = when {
+              isReadingThis -> "Reading"
+              isMatch -> "For you"
+              else -> story.genreLabel.substringBefore("·").trim()
+            },
+            bottomLabel = "Open cover ›",
+            titleFontSize = 16.5.sp,
+            titleMaxLines = 3,
+            cornerRadius = 16.dp,
+            contentPadding = 14.dp,
             modifier = Modifier
               .fillMaxWidth()
-              .height(220.dp)
-              .clip(RoundedCornerShape(16.dp))
-              .background(coverGradientForGenre(story.id))
-              .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+              .height(228.dp)
               .clickable { onSelectBook(story) },
-          ) {
-            Box(
-              modifier = Modifier
-                .fillMaxHeight()
-                .width(5.dp)
-                .background(Color.White.copy(alpha = 0.14f)),
-            )
-            Column(
-              modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-              verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Text(
-                  text = story.genreLabel.substringBefore("·").trim().uppercase(),
-                  fontSize = 9.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  letterSpacing = 0.8.sp,
-                  color = CoverPillTint,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  modifier = Modifier.weight(1f, fill = false),
-                )
-                if (isReadingThis || isMatch) {
-                  Spacer(Modifier.width(6.dp))
-                  Text(
-                    text = if (isReadingThis) "Reading" else "For you",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isReadingThis) Color(0xFFFBF8F3).copy(alpha = 0.85f) else CoverPillTint,
-                  )
-                }
-              }
-
-              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                  text = story.title,
-                  style = EchoesType.titleSerif.copy(fontSize = 16.5.sp, lineHeight = 20.sp),
-                  color = Color(0xFFFBF8F3),
-                  maxLines = 3,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Box(
-                  modifier = Modifier
-                    .width(24.dp)
-                    .height(1.dp)
-                    .background(Color(0xFFFBF8F3).copy(alpha = 0.28f)),
-                )
-                Text(
-                  text = story.hook,
-                  fontSize = 11.5.sp,
-                  lineHeight = 15.5.sp,
-                  color = Color(0xFFEFECE6).copy(alpha = 0.86f),
-                  maxLines = 3,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-
-              Text(
-                text = "Open cover ›",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFFBF8F3).copy(alpha = 0.78f),
-              )
-            }
-          }
+          )
         }
       }
     }

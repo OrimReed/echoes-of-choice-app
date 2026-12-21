@@ -77,6 +77,7 @@ import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.RunLifecycleState
 import com.echoesofchoice.app.domain.StoryLength
 import com.echoesofchoice.app.ui.EchoesViewModel
+import com.echoesofchoice.app.ui.components.BookCoverCard
 import com.echoesofchoice.app.ui.theme.EchoesSegmentedBar
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
@@ -311,7 +312,7 @@ fun HomeScreen(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = "Echoes $updateAvailableVersion is ready",
+          text = "Echoes v${updateAvailableVersion.removePrefix("v").trim()} is out",
           fontSize = 13.5.sp,
           fontWeight = FontWeight.Medium,
           color = palette.ink,
@@ -447,66 +448,37 @@ fun HomeScreen(
                 }
               }
             } else {
-            val run = activeRuns[page]
+            val run = activeRuns.getOrNull(page) ?: return@HorizontalPager
             val modeLabel = when (run.run.startMode) {
               com.echoesofchoice.app.domain.StartMode.STORY_SHELF -> "Featured Story"
               com.echoesofchoice.app.domain.StartMode.CUSTOM_TALE -> "Custom Story"
               com.echoesofchoice.app.domain.StartMode.WILDCARD -> "Surprise Me"
             }
-            Box(
+            val matchedFeatured = featuredBooks.firstOrNull {
+              (run.run.bookId.isNotBlank() && it.id == run.run.bookId) ||
+                (run.run.startMode == com.echoesofchoice.app.domain.StartMode.STORY_SHELF &&
+                  it.title.equals(run.run.title, ignoreCase = true))
+            }
+            BookCoverCard(
+              title = run.run.title,
+              bookId = run.run.bookId.ifBlank { matchedFeatured?.id.orEmpty() },
+              coverImageUrl = run.run.coverImageUrl.ifBlank { matchedFeatured?.coverImageUrl.orEmpty() },
+              fontMood = run.run.fontMood.ifBlank { matchedFeatured?.fontMood.orEmpty() },
+              coverPalette = run.run.coverPalette.ifBlank { matchedFeatured?.coverPalette.orEmpty() },
+              coverEmblem = run.run.coverEmblem.ifBlank { matchedFeatured?.coverEmblem.orEmpty() },
+              fallbackColorKey = "${run.run.id} ${run.run.title} ${run.run.premise}",
+              topLabel = modeLabel,
+              bottomLabel = "Chapter ${run.run.currentAct}",
+              titleFontSize = 23.sp,
+              titleMaxLines = 3,
+              cornerRadius = 16.dp,
+              contentPadding = 18.dp,
               modifier = Modifier
                 .fillMaxWidth()
                 .height(272.dp)
                 .shadow(10.dp, RoundedCornerShape(16.dp))
-                .clip(RoundedCornerShape(16.dp))
-                .background(coverGradientForGenre("${run.run.id} ${run.run.title} ${run.run.premise}"))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                 .clickable { onResumeRun(run) },
-            ) {
-              Box(
-                modifier = Modifier
-                  .fillMaxHeight()
-                  .width(6.dp)
-                  .background(Color.White.copy(alpha = 0.14f)),
-              )
-              Column(
-                modifier = Modifier
-                  .fillMaxSize()
-                  .padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Text(
-                  text = modeLabel.uppercase(),
-                  fontSize = 10.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  letterSpacing = 1.sp,
-                  color = com.echoesofchoice.app.ui.theme.CoverPillTint,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                  Text(
-                    text = run.run.title,
-                    style = EchoesType.titleSerif.copy(fontSize = 22.sp, lineHeight = 27.sp),
-                    color = Color(0xFFFBF8F3),
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                  Box(
-                    modifier = Modifier
-                      .width(30.dp)
-                      .height(1.dp)
-                      .background(Color(0xFFFBF8F3).copy(alpha = 0.28f)),
-                  )
-                }
-                Text(
-                  text = "Chapter ${run.run.currentAct}",
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Medium,
-                  color = Color(0xFFEFECE6).copy(alpha = 0.78f),
-                )
-              }
-            }
+            )
             }
           }
 
@@ -607,23 +579,27 @@ fun HomeScreen(
 
           Spacer(Modifier.height(14.dp))
 
-          Text(
-            text = when {
-              activeRuns.size >= MAX_ACTIVE_RUNS -> "Manage active stories (${activeRuns.size}/$MAX_ACTIVE_RUNS max)"
-              activeRuns.size > 1 -> "Manage ${activeRuns.size} active stories"
-              else -> "Manage story"
-            },
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = palette.inkMuted,
+          Box(
             modifier = Modifier
-              .clip(RoundedCornerShape(8.dp))
+              .clip(CircleShape)
+              .border(1.dp, palette.ink.copy(alpha = 0.16f), CircleShape)
               .clickable {
                 capNotice = false
                 showActiveSheet = true
               }
-              .padding(horizontal = 12.dp, vertical = 6.dp),
-          )
+              .padding(horizontal = 16.dp, vertical = 8.dp),
+          ) {
+            Text(
+              text = when {
+                activeRuns.size >= MAX_ACTIVE_RUNS -> "Active stories (${activeRuns.size}/$MAX_ACTIVE_RUNS)  ›"
+                activeRuns.size > 1 -> "Active stories (${activeRuns.size})  ›"
+                else -> "Story options  ›"
+              },
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Medium,
+              color = palette.inkMuted,
+            )
+          }
         } else {
           // Empty Desk fallback
           Column(
@@ -739,78 +715,25 @@ fun HomeScreen(
           ) {
             items(featuredBooks, key = { it.id }) { story ->
               val isReadingThis = activeRuns.any { it.run.title.equals(story.title, ignoreCase = true) }
-              Box(
+              BookCoverCard(
+                title = story.title,
+                bookId = story.id,
+                coverImageUrl = story.coverImageUrl,
+                fontMood = story.fontMood,
+                coverPalette = story.coverPalette,
+                coverEmblem = story.coverEmblem,
+                fallbackColorKey = story.id,
+                topLabel = story.genreLabel.substringBefore("·").trim(),
+                bottomLabel = if (isReadingThis) "Reading" else story.hook.take(44).let { if (story.hook.length > 44) "$it…" else it },
+                titleFontSize = 17.5.sp,
+                titleMaxLines = 3,
+                cornerRadius = 16.dp,
+                contentPadding = 14.dp,
                 modifier = Modifier
                   .width(168.dp)
-                  .height(210.dp)
-                  .clip(RoundedCornerShape(16.dp))
-                  .background(coverGradientForGenre(story.id))
-                  .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                  .height(228.dp)
                   .clickable { guardNewStory { onOpenStoryCover(story) } },
-              ) {
-                Box(
-                  modifier = Modifier
-                    .fillMaxHeight()
-                    .width(5.dp)
-                    .background(Color.White.copy(alpha = 0.14f)),
-                )
-                Column(
-                  modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 18.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
-                  verticalArrangement = Arrangement.Top,
-                ) {
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                  ) {
-                    Text(
-                      text = story.genreLabel.substringBefore("·").trim().uppercase(),
-                      fontSize = 10.sp,
-                      fontWeight = FontWeight.Bold,
-                      letterSpacing = 0.9.sp,
-                      color = com.echoesofchoice.app.ui.theme.CoverPillTint,
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis,
-                      modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (isReadingThis) {
-                      Spacer(Modifier.width(8.dp))
-                      Text(
-                        text = "Reading",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFFBF8F3).copy(alpha = 0.78f),
-                      )
-                    }
-                  }
-                  Spacer(Modifier.height(14.dp))
-                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                      text = story.title,
-                      style = EchoesType.titleSerif.copy(fontSize = 18.sp, lineHeight = 22.sp),
-                      color = Color(0xFFFBF8F3),
-                      maxLines = 3,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                    Box(
-                      modifier = Modifier
-                        .width(28.dp)
-                        .height(1.dp)
-                        .background(Color(0xFFFBF8F3).copy(alpha = 0.28f)),
-                    )
-                    Text(
-                      text = story.hook,
-                      fontSize = 12.sp,
-                      lineHeight = 16.5.sp,
-                      color = Color(0xFFEFECE6).copy(alpha = 0.86f),
-                      maxLines = 5,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                  }
-                }
-              }
+              )
             }
           }
           }
@@ -1255,30 +1178,5 @@ fun HomeScreen(
       },
     )
   }
-  }
-}
-
-@Composable
-private fun ReshuffleIcon(color: Color) {
-  Canvas(modifier = Modifier.size(14.dp)) {
-    val w = size.width
-    val h = size.height
-    val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-    // Top right arrow
-    drawLine(color, Offset(w * 0.15f, h * 0.34f), Offset(w * 0.85f, h * 0.34f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-    val topTip = Path().apply {
-      moveTo(w * 0.65f, h * 0.16f)
-      lineTo(w * 0.85f, h * 0.34f)
-      lineTo(w * 0.65f, h * 0.52f)
-    }
-    drawPath(topTip, color = color, style = stroke)
-    // Bottom left arrow
-    drawLine(color, Offset(w * 0.85f, h * 0.68f), Offset(w * 0.15f, h * 0.68f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-    val botTip = Path().apply {
-      moveTo(w * 0.35f, h * 0.50f)
-      lineTo(w * 0.15f, h * 0.68f)
-      lineTo(w * 0.35f, h * 0.86f)
-    }
-    drawPath(botTip, color = color, style = stroke)
   }
 }

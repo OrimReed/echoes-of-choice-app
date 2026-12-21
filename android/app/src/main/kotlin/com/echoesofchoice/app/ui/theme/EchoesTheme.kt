@@ -12,11 +12,16 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.echoesofchoice.app.R
 
 enum class ReadingTheme(val label: String) {
   AUTO("Auto"),
@@ -88,8 +93,6 @@ val StonePalette = EchoesPalette(
 
 val LocalEchoesPalette = staticCompositionLocalOf { PaperPalette }
 
-val CoverPillTint = Color(0xFFE8B46D)
-
 @Composable
 fun themeSwatchColor(theme: ReadingTheme): Color = when (theme) {
   ReadingTheme.AUTO -> if (isSystemInDarkTheme()) MidnightPalette.canvas else PaperPalette.canvas
@@ -151,19 +154,96 @@ fun EchoesTheme(
   }
 }
 
+@OptIn(ExperimentalTextApi::class)
+private fun buildLoraFamily(): FontFamily = FontFamily(
+  Font(
+    resId = R.font.lora_regular,
+    weight = FontWeight.Normal,
+    style = FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(400)),
+  ),
+  Font(
+    resId = R.font.lora_regular,
+    weight = FontWeight.Medium,
+    style = FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(500)),
+  ),
+  Font(
+    resId = R.font.lora_regular,
+    weight = FontWeight.SemiBold,
+    style = FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(600)),
+  ),
+  Font(
+    resId = R.font.lora_regular,
+    weight = FontWeight.Bold,
+    style = FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(700)),
+  ),
+  Font(
+    resId = R.font.lora_italic,
+    weight = FontWeight.Normal,
+    style = FontStyle.Italic,
+    variationSettings = FontVariation.Settings(FontVariation.weight(400)),
+  ),
+  Font(
+    resId = R.font.lora_italic,
+    weight = FontWeight.Bold,
+    style = FontStyle.Italic,
+    variationSettings = FontVariation.Settings(FontVariation.weight(700)),
+  ),
+)
+
+@OptIn(ExperimentalTextApi::class)
+private fun buildDisplayFamily(resId: Int, targetWeight: Int = 700): FontFamily = FontFamily(
+  Font(
+    resId = resId,
+    weight = FontWeight.Bold,
+    style = FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(targetWeight)),
+  ),
+  Font(
+    resId = resId,
+    weight = FontWeight.SemiBold,
+    style = FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight((targetWeight - 100).coerceAtLeast(500))),
+  ),
+)
+
 object EchoesType {
+  val bodyFontFamily: FontFamily by lazy { buildLoraFamily() }
+  val classicDisplayFamily: FontFamily by lazy { buildDisplayFamily(R.font.display_classic, 700) }
+  val editorialDisplayFamily: FontFamily by lazy { buildDisplayFamily(R.font.display_editorial, 700) }
+  val modernDisplayFamily: FontFamily by lazy { buildDisplayFamily(R.font.display_modern, 700) }
+
+  fun displayFamilyForMood(fontMood: String?): FontFamily = when (fontMood?.uppercase()?.trim()) {
+    "CLASSIC" -> classicDisplayFamily
+    "MODERN" -> modernDisplayFamily
+    "EDITORIAL" -> editorialDisplayFamily
+    else -> editorialDisplayFamily
+  }
+
+  fun displayTitle(fontMood: String? = null): TextStyle = TextStyle(
+    fontFamily = displayFamilyForMood(fontMood),
+    fontSize = 22.sp,
+    lineHeight = 28.sp,
+    fontWeight = FontWeight.Bold,
+    letterSpacing = if (fontMood?.uppercase()?.trim() == "MODERN") (-0.5).sp else (-0.2).sp,
+  )
+
   fun prose(fontSizeSp: Float): TextStyle = TextStyle(
-    fontFamily = FontFamily.Serif,
+    fontFamily = bodyFontFamily,
     fontSize = fontSizeSp.sp,
     lineHeight = (fontSizeSp * 1.68f).sp,
     fontWeight = FontWeight.Normal,
   )
 
-  val titleSerif = TextStyle(
-    fontFamily = FontFamily.Serif,
-    fontSize = 22.sp,
-    lineHeight = 28.sp,
-    fontWeight = FontWeight.Bold,
-    letterSpacing = (-0.3).sp,
-  )
+  val titleSerif: TextStyle
+    get() = TextStyle(
+      fontFamily = editorialDisplayFamily,
+      fontSize = 22.sp,
+      lineHeight = 28.sp,
+      fontWeight = FontWeight.Bold,
+      letterSpacing = (-0.2).sp,
+    )
 }

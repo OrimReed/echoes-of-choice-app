@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.echoesofchoice.app.ui.components.BookCoverCard
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -106,61 +107,52 @@ fun CustomPrologueScreen(
         .padding(horizontal = 24.dp, vertical = 22.dp),
       verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-      // Book Cover Banner
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
-          .heightIn(min = 168.dp)
-          .clip(RoundedCornerShape(16.dp))
-          .background(coverGradientForGenre(genreLabel))
-          .border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(listOf(palette.glassBorderTop, palette.glassBorderBottom)),
-            shape = RoundedCornerShape(16.dp),
-          ),
+      // Framed Portrait Cloth Cover + Title/Hook
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Box(
+        BookCoverCard(
+          title = snapshot.run.title,
+          bookId = snapshot.run.bookId,
+          coverImageUrl = snapshot.run.coverImageUrl,
+          fontMood = snapshot.run.fontMood,
+          coverPalette = snapshot.run.coverPalette,
+          coverEmblem = snapshot.run.coverEmblem,
+          fallbackColorKey = genreLabel,
+          titleFontSize = 13.sp,
+          titleMaxLines = 3,
+          cornerRadius = 12.dp,
+          contentPadding = 10.dp,
           modifier = Modifier
-            .fillMaxHeight()
-            .width(5.dp)
-            .background(Color.White.copy(alpha = 0.14f)),
+            .width(106.dp)
+            .height(156.dp),
         )
         Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 22.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
-          verticalArrangement = Arrangement.spacedBy(18.dp),
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Box(
-            modifier = Modifier
-              .clip(RoundedCornerShape(6.dp))
-              .background(Color.White.copy(alpha = 0.14f))
-              .padding(horizontal = 8.dp, vertical = 4.dp),
-          ) {
+          Text(
+            text = genreLabel.uppercase(),
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.9.sp,
+            color = palette.accent,
+          )
+          Text(
+            text = snapshot.run.title,
+            style = EchoesType.displayTitle(snapshot.run.fontMood).copy(fontSize = 23.sp, lineHeight = 28.sp),
+            color = palette.ink,
+          )
+          if (snapshot.run.hook.isNotBlank()) {
             Text(
-              text = genreLabel.uppercase(),
-              fontSize = 10.sp,
-              fontWeight = FontWeight.Bold,
-              letterSpacing = 0.9.sp,
-              color = Color(0xFFE8B46D),
+              text = snapshot.run.hook,
+              fontSize = 13.5.sp,
+              lineHeight = 19.sp,
+              fontStyle = FontStyle.Italic,
+              color = palette.inkMuted,
             )
-          }
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-              text = snapshot.run.title,
-              style = EchoesType.titleSerif.copy(fontSize = 24.sp, lineHeight = 29.sp),
-              color = Color(0xFFFBF8F3),
-            )
-            if (snapshot.run.hook.isNotBlank()) {
-              Text(
-                text = snapshot.run.hook,
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp,
-                fontStyle = FontStyle.Italic,
-                color = Color(0xFFE9DFD3).copy(alpha = 0.88f),
-              )
-            }
           }
         }
       }

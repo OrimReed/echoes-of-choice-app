@@ -37,6 +37,7 @@ import com.echoesofchoice.app.data.FeaturedBookCatalog
 import com.echoesofchoice.app.ui.UpdateCheckState
 import com.echoesofchoice.app.domain.FullSaveSnapshot
 import com.echoesofchoice.app.domain.RunLifecycleState
+import com.echoesofchoice.app.notifications.UpdateCheckWorker
 import com.echoesofchoice.app.security.AppIntegrityGuard
 import com.echoesofchoice.app.ui.AppScreen
 import com.echoesofchoice.app.ui.EchoesViewModel
@@ -49,6 +50,7 @@ import com.echoesofchoice.app.ui.story.SequelSetupSheet
 import com.echoesofchoice.app.ui.home.FirstLaunchIntroScreen
 import com.echoesofchoice.app.ui.home.HomeScreen
 import com.echoesofchoice.app.ui.home.IdentitySetupScreen
+import com.echoesofchoice.app.ui.home.OrimGuideScreen
 import com.echoesofchoice.app.ui.home.ReaderProfileScreen
 import com.echoesofchoice.app.ui.home.SkillBuildScreen
 import com.echoesofchoice.app.ui.home.StoryCoverScreen
@@ -91,6 +93,13 @@ class MainActivity : ComponentActivity() {
       LaunchedEffect(intent?.data) {
         intent?.data?.let { vm.handleAuthRedirect(it) }
       }
+      LaunchedEffect(intent) {
+        val updateUrl = intent?.getStringExtra(UpdateCheckWorker.EXTRA_UPDATE_APK_URL).orEmpty()
+        if (updateUrl.isNotBlank()) {
+          intent?.removeExtra(UpdateCheckWorker.EXTRA_UPDATE_APK_URL)
+          vm.openReleaseUrl(updateUrl)
+        }
+      }
 
       EchoesTheme(readingTheme = vm.settings.theme) {
         var exportTargetSnapshot by remember { mutableStateOf<FullSaveSnapshot?>(null) }
@@ -121,6 +130,12 @@ class MainActivity : ComponentActivity() {
             onComplete = { ageTier, genres, name, pronouns, launchGuide ->
               vm.completeOnboarding(ageTier, genres, name, pronouns, launchGuide)
             },
+          )
+
+          AppScreen.ORIM_GUIDE -> OrimGuideScreen(
+            proseSizeSp = vm.settings.proseSizeSp,
+            onSkipToLibrary = vm::completeOrimGuide,
+            onFinishGuide = vm::completeOrimGuide,
           )
 
           AppScreen.HOME -> HomeScreen(
@@ -399,6 +414,8 @@ class MainActivity : ComponentActivity() {
             settings = vm.settings,
             appVersionLabel = vm.appVersionLabel,
             updateCheckState = vm.updateCheckState,
+            betaUpdatesEnabled = vm.betaUpdatesEnabled,
+            onToggleBetaUpdates = vm::setBetaUpdates,
             maxAllowedIntensity = vm.maxAllowedIntensity(),
             ageTier = vm.ageTier,
             preferredGenres = vm.preferredGenres,
@@ -511,6 +528,22 @@ class MainActivity : ComponentActivity() {
             },
           )
         }
+        vm.requiredUpdateInfo?.let { reqUpdate ->
+          androidx.compose.material3.AlertDialog(
+            onDismissRequest = { /* Non-dismissible when min_version_code requires upgrade */ },
+            title = { Text("Update Required") },
+            text = {
+              Text(
+                "Echoes ${reqUpdate.latestVersion} is required to keep playing safely. Tap below to install the latest edition.",
+              )
+            },
+            confirmButton = {
+              Button(onClick = { vm.openReleaseUrl(reqUpdate.releaseUrl) }) {
+                Text("Update now")
+              }
+            },
+          )
+        }
       }
     }
   }
@@ -519,6 +552,11 @@ class MainActivity : ComponentActivity() {
     super.onNewIntent(intent)
     setIntent(intent)
     intent.data?.let { activeVm?.handleAuthRedirect(it) }
+    val updateUrl = intent.getStringExtra(UpdateCheckWorker.EXTRA_UPDATE_APK_URL).orEmpty()
+    if (updateUrl.isNotBlank()) {
+      intent.removeExtra(UpdateCheckWorker.EXTRA_UPDATE_APK_URL)
+      activeVm?.openReleaseUrl(updateUrl)
+    }
   }
 }
 

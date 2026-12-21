@@ -193,6 +193,12 @@ data class StoryRun(
   val currentLocation: String = "",
   val activeHub: HubState? = null,
   val authorChapterCount: Int? = null,
+  // v9.1 presentation metadata (safe/optional for v8/v9.0 saves)
+  val bookId: String = "",
+  val coverImageUrl: String = "",
+  val fontMood: String = "",
+  val coverPalette: String = "",
+  val coverEmblem: String = "",
 )
 
 @Serializable

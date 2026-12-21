@@ -67,7 +67,7 @@ import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 import com.echoesofchoice.app.ui.theme.ReadingTheme
 
-private val textSizes = listOf(15f to "Small", 16.5f to "Medium", 18.5f to "Large")
+private val textSizes = listOf(15.5f to "Small", 17.5f to "Medium", 19.5f to "Large", 21.5f to "XL")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -75,6 +75,8 @@ fun SettingsScreen(
   settings: AppSettings,
   appVersionLabel: String,
   updateCheckState: UpdateCheckState,
+  betaUpdatesEnabled: Boolean = false,
+  onToggleBetaUpdates: (Boolean) -> Unit = {},
   maxAllowedIntensity: StoryIntensity = StoryIntensity.MATURE,
   ageTier: String = "ADULT_18_PLUS",
   preferredGenres: List<String> = emptyList(),
@@ -311,6 +313,17 @@ fun SettingsScreen(
               onCheckForUpdates()
             }
           },
+        )
+        HorizontalDivider(color = hairline)
+        ToggleSettingRow(
+          title = "Beta updates",
+          subtitle = if (betaUpdatesEnabled) {
+            "Early builds may have rough edges. Switch off anytime to wait for the next stable release."
+          } else {
+            "Get early access builds before everyone else"
+          },
+          checked = betaUpdatesEnabled,
+          onCheckedChange = onToggleBetaUpdates,
         )
         HorizontalDivider(color = hairline)
         ValueRow(

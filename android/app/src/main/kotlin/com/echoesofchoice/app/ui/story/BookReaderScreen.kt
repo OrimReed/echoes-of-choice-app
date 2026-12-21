@@ -102,7 +102,8 @@ fun BookReaderScreen(
         ?.label
         ?.takeIf { it.isNotBlank() && !it.startsWith("Chapter ", ignoreCase = true) }
       val headerTitle = spineLabel ?: "Chapter $chapterNum"
-      targets.add("Chapter $chapterNum · $headerTitle" to cursorIndex)
+      val jumpLabel = if (spineLabel != null) "Chapter $chapterNum · $spineLabel" else "Chapter $chapterNum"
+      targets.add(jumpLabel to cursorIndex)
       itemsList.add(BookReaderItem.ChapterHeader(chapterNum, headerTitle))
       cursorIndex += 1
       for (t in chapterTurns) {
@@ -519,9 +520,10 @@ fun BookReaderScreen(
                     }
                     Text(
                       text = formatInlineItalics(t.artifactBody),
-                      fontSize = (settings.proseSizeSp - 1f).sp,
-                      lineHeight = (settings.proseSizeSp * 1.45f).sp,
-                      fontStyle = FontStyle.Italic,
+                      style = EchoesType.prose(settings.proseSizeSp - 1f).copy(
+                        lineHeight = (settings.proseSizeSp * 1.48f).sp,
+                        fontStyle = FontStyle.Italic,
+                      ),
                       color = palette.ink,
                     )
                   }

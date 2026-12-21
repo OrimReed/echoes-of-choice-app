@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.echoesofchoice.app.data.FeaturedBookSummary
+import com.echoesofchoice.app.ui.components.BookCoverCard
 import com.echoesofchoice.app.ui.theme.EchoesType
 import com.echoesofchoice.app.ui.theme.LocalEchoesPalette
 
@@ -78,48 +79,49 @@ fun StoryCoverScreen(
         .padding(horizontal = 24.dp),
       verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-      // Book Cover Banner
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(IntrinsicSize.Min)
-          .heightIn(min = 168.dp)
-          .clip(RoundedCornerShape(16.dp))
-          .background(coverGradientForGenre(template.id)),
+      // Framed Portrait Jacket + Title/Hook (prevents landscape cropping of portrait art)
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Box(
+        BookCoverCard(
+          title = "",
+          bookId = template.id,
+          coverImageUrl = template.coverImageUrl,
+          fontMood = template.fontMood,
+          coverPalette = template.coverPalette,
+          coverEmblem = template.coverEmblem,
+          fallbackColorKey = template.id,
+          cornerRadius = 12.dp,
+          isArtworkOnly = true,
           modifier = Modifier
-            .fillMaxHeight()
-            .width(5.dp)
-            .background(Color.White.copy(alpha = 0.14f)),
+            .width(106.dp)
+            .height(156.dp),
         )
         Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 22.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
-          verticalArrangement = Arrangement.spacedBy(18.dp),
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           Text(
             text = template.genreLabel.uppercase(),
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.sp,
-            color = Color(0xFFF6C89F),
+            color = palette.accent,
           )
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-              text = template.title,
-              style = EchoesType.titleSerif.copy(fontSize = 23.sp, lineHeight = 28.sp),
-              color = Color(0xFFFBF8F3),
-            )
-            Text(
-              text = template.hook,
-              fontSize = 13.5.sp,
-              lineHeight = 19.sp,
-              fontStyle = FontStyle.Italic,
-              color = Color(0xFFE9DFD3).copy(alpha = 0.88f),
-            )
-          }
+          Text(
+            text = template.title,
+            style = EchoesType.displayTitle(template.fontMood).copy(fontSize = 24.sp, lineHeight = 29.sp),
+            color = palette.ink,
+          )
+          Text(
+            text = template.hook,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            fontStyle = FontStyle.Italic,
+            color = palette.inkMuted,
+          )
         }
       }
 

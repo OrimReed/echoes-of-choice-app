@@ -242,10 +242,27 @@ object StoryPdfExporter {
           canvas.restore()
           cursorY += layout.height + spacingAfter
         } else {
-          // Very long single paragraph fallback: break cleanly sentence-by-sentence
-          val parts = text.toString().split(Regex("(?<=[.!?])\\s+"))
-          for (part in parts) {
-            drawStaticBlock(buildItalicSpannable(part), paint, 4f, indentLeft)
+          // Very long single paragraph fallback: break by sentence, or by words if still one chunk
+          val sentenceParts = text.toString().split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
+          if (sentenceParts.size > 1) {
+            for (part in sentenceParts) {
+              drawStaticBlock(buildItalicSpannable(part), paint, 4f, indentLeft)
+            }
+          } else {
+            val words = text.toString().split(Regex("\\s+")).filter { it.isNotBlank() }
+            if (words.size > 1) {
+              val mid = words.size / 2
+              drawStaticBlock(buildItalicSpannable(words.take(mid).joinToString(" ")), paint, 2f, indentLeft)
+              drawStaticBlock(buildItalicSpannable(words.drop(mid).joinToString(" ")), paint, 4f, indentLeft)
+            } else {
+              // Single huge unbreakable token: draw clipped on current page instead of infinite recursion
+              if (cursorY > MARGIN_TOP) finishPageAndStartNext()
+              canvas.save()
+              canvas.translate(MARGIN_X + indentLeft, cursorY)
+              layout.draw(canvas)
+              canvas.restore()
+              cursorY = PAGE_HEIGHT - MARGIN_BOTTOM
+            }
           }
           cursorY += spacingAfter
         }

@@ -37,6 +37,10 @@ data class FeaturedBookSummary(
   val recommendedSkillPoints: Map<String, Int> = emptyMap(),
   val defaultStoryLength: StoryLength = StoryLength.FULL,
   val ageRating: String = "TEEN",
+  val coverImageUrl: String = "",
+  val fontMood: String = "EDITORIAL",
+  val coverPalette: String = "",
+  val coverEmblem: String = "",
 )
 
 object FeaturedBookCatalog {
@@ -115,6 +119,10 @@ object FeaturedBookCatalog {
               else -> StoryLength.FULL
             },
             ageRating = obj.str("age_rating", "TEEN").uppercase().ifBlank { "TEEN" },
+            coverImageUrl = obj.str("cover_image_url").trim().takeIf { it.startsWith("https://") }.orEmpty(),
+            fontMood = obj.str("font_mood", "EDITORIAL").uppercase().ifBlank { "EDITORIAL" },
+            coverPalette = obj.str("cover_palette").trim().lowercase(),
+            coverEmblem = obj.str("cover_emblem").trim().lowercase(),
           ),
         )
       }
@@ -143,58 +151,5 @@ object FeaturedBookCatalog {
       "baking", "craft" -> "Working cleanly with your hands, ovens, tools, and practical know-how."
       else -> "Helps whenever a risky moment depends on $skill."
     }
-  }
-
-  fun createOrimGuideRun(playerName: String): Pair<FullSaveSnapshot, TurnRecord> {
-    val run = StoryRun(
-      id = "orim_guide",
-      title = "Orim's Guide",
-      premise = "A 2-minute playable introduction in the study.",
-      hook = "A two-minute conversation in a sunlit study before you step into your first world.",
-      whatsAhead = listOf(
-        "See how choices and freeform actions shape the story",
-        "Try a quick exchange with Orim Reed",
-        "Step straight into the Library when you are ready",
-      ),
-      startMode = StartMode.STORY_SHELF,
-      stakesMode = StakesMode.STANDARD,
-      voiceCard = "",
-      lastUpdatedAtMs = System.currentTimeMillis(),
-    )
-    val char = CharacterState(
-      name = playerName.ifBlank { "Traveler" },
-      skills = listOf(SkillEntry("Observation", 35), SkillEntry("Persuasion", 30)),
-    )
-    val orim = NpcEntity(
-      id = "orim",
-      name = "Orim Reed",
-      role = "Guide",
-      voiceTag = "",
-      warmth = 65,
-      trust = 60,
-      personalGoal = "",
-      relationshipNote = "",
-    )
-    val opening = TurnRecord(
-      id = "orim_t1",
-      actNumber = 1,
-      sceneNumber = 1,
-      beatType = BeatType.DIALOGUE_ACTION,
-      proseText = "You push open the heavy oak door into a quiet study. Late-afternoon sun falls across a cedar table, two chairs, and a leather notebook near the edge.\n\nA young man stands by the tall bookshelves, a pen still uncapped between his fingers. \"I'm Orim,\" he says, closing the book he was marking. \"You made good time. Take a chair if you'd like—or look around first.\"",
-      choices = listOf(
-        "Pull out the chair and sit down.",
-        "Stay standing by the table.",
-        "Walk slowly around the study first.",
-      ),
-      allowCustomInput = false,
-    )
-    return FullSaveSnapshot(
-      run = run,
-      character = char,
-      npcs = listOf(orim),
-      pocket = emptyList(),
-      openThreads = emptyList(),
-      actSummaries = emptyList(),
-    ) to opening
   }
 }
