@@ -184,31 +184,33 @@ internal fun StoryPossibilitiesSection(
 ) {
   val palette = LocalEchoesPalette.current
   HorizontalDivider(color = hairline)
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Text(
-      text = "An interactive story where your choices—and your own words—control what happens.",
-      fontSize = 13.5.sp,
-      lineHeight = 19.sp,
-      fontStyle = FontStyle.Italic,
+      text = "IN THIS STORY",
+      fontSize = 11.sp,
+      fontWeight = FontWeight.Bold,
+      letterSpacing = 0.9.sp,
       color = palette.inkMuted,
     )
-    possibilities.forEach { item ->
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top,
-      ) {
-        Text(
-          text = "•",
-          fontSize = 15.sp,
-          fontWeight = FontWeight.Bold,
-          color = palette.accent,
-        )
-        Text(
-          text = item,
-          fontSize = 14.5.sp,
-          lineHeight = 20.5.sp,
-          color = palette.ink,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      possibilities.forEach { item ->
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalAlignment = Alignment.Top,
+        ) {
+          Text(
+            text = "•",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.accent,
+          )
+          Text(
+            text = item,
+            fontSize = 14.5.sp,
+            lineHeight = 20.5.sp,
+            color = palette.ink,
+          )
+        }
       }
     }
   }

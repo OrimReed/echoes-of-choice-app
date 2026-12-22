@@ -324,8 +324,30 @@ class SupabaseAiClient(
     )
   }
 
+  private fun sanitizePlayerError(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isBlank()) return ""
+    val lower = trimmed.lowercase()
+    val looksTechnical = lower.contains("api key") ||
+      lower.contains("api_key") ||
+      lower.contains("gemini") ||
+      lower.contains("supabase") ||
+      lower.contains("postgres") ||
+      lower.contains("sql") ||
+      lower.contains("exception") ||
+      lower.contains("stack") ||
+      lower.contains("internal server error") ||
+      lower.contains("endpoint") ||
+      lower.contains("token") ||
+      lower.contains("json") ||
+      lower.contains("jwt")
+    return if (looksTechnical) "" else trimmed
+  }
+
   private fun classifyHttpError(code: Int, rawBody: String = ""): Triple<String, Boolean, Boolean> {
-    val serverErr = runCatching { JSONObject(rawBody).optString("error", "").trim() }.getOrDefault("")
+    val serverErr = sanitizePlayerError(
+      runCatching { JSONObject(rawBody).optString("error", "").trim() }.getOrDefault(""),
+    )
     return when (code) {
       401 -> Triple("Your session timed out — please sign in again.", false, true)
       429 -> Triple(
@@ -334,9 +356,14 @@ class SupabaseAiClient(
         false,
       )
       409, 400 -> Triple(serverErr.ifBlank { "Unable to continue this request right now." }, false, false)
+      in 500..599 -> Triple(
+        "The storyteller is taking a brief pause right now. Tap Retry in a moment.",
+        true,
+        false,
+      )
       else -> Triple(
         serverErr.ifBlank { "The storyteller is taking a brief pause right now. Tap Retry in a moment." },
-        code >= 500,
+        false,
         false,
       )
     }

@@ -2,9 +2,11 @@ package com.echoesofchoice.app.ui.story
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,10 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -650,12 +655,13 @@ private fun OpposedTraitRow(
   val dominantPct = if (isRight) rightVal else leftVal
   val qualifier = if (dominantPct >= 70) "Strongly" else "Leaning"
   val centerLabel = when {
-    isBalanced -> "Balanced"
+    isBalanced && hideNumbers -> ""
+    isBalanced -> "50 / 50"
     hideNumbers -> "$qualifier $dominantSide"
     else -> "$dominantPct% $dominantSide"
   }
 
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -667,12 +673,14 @@ private fun OpposedTraitRow(
         fontWeight = if (!isBalanced && !isRight) FontWeight.SemiBold else FontWeight.Normal,
         color = if (!isBalanced && !isRight) palette.ink else palette.inkMuted,
       )
-      Text(
-        text = centerLabel,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (isBalanced) palette.inkMuted else palette.accent,
-      )
+      if (centerLabel.isNotEmpty()) {
+        Text(
+          text = centerLabel,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = if (isBalanced) palette.inkMuted else palette.accent,
+        )
+      }
       Text(
         text = trait.right,
         fontSize = 13.5.sp,
@@ -681,29 +689,56 @@ private fun OpposedTraitRow(
       )
     }
     if (!hideNumbers) {
-      Row(
+      BoxWithConstraints(
         modifier = Modifier
           .fillMaxWidth()
-          .height(5.dp)
-          .clip(RoundedCornerShape(99.dp))
-          .background(palette.ink.copy(alpha = 0.10f)),
+          .height(14.dp),
+        contentAlignment = Alignment.CenterStart,
       ) {
-        if (leftVal > 0) {
+        val fraction = rightVal / 100f
+        val barWidth = maxWidth
+        val pipSize = 10.dp
+        val pipOffsetX = ((barWidth - pipSize) * fraction).coerceIn(0.dp, (barWidth - pipSize).coerceAtLeast(0.dp))
+
+        // Base track
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(5.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .background(palette.ink.copy(alpha = 0.12f)),
+        )
+        // Active pull fill from center toward the dominant pole
+        if (!isBalanced) {
+          val half = barWidth / 2f
+          val fillWidth = (barWidth * abs(fraction - 0.5f)).coerceAtLeast(0.dp)
+          val fillOffsetX = if (isRight) half else (half - fillWidth).coerceAtLeast(0.dp)
           Box(
             modifier = Modifier
-              .weight(leftVal.toFloat())
-              .fillMaxHeight()
-              .background(if (!isBalanced && !isRight) palette.accent else palette.ink.copy(alpha = 0.14f)),
+              .offset(x = fillOffsetX)
+              .width(fillWidth)
+              .height(5.dp)
+              .clip(RoundedCornerShape(99.dp))
+              .background(palette.accent),
           )
         }
-        if (rightVal > 0) {
-          Box(
-            modifier = Modifier
-              .weight(rightVal.toFloat())
-              .fillMaxHeight()
-              .background(if (!isBalanced && isRight) palette.accent else palette.ink.copy(alpha = 0.14f)),
-          )
-        }
+        // Subtle center notch
+        Box(
+          modifier = Modifier
+            .align(Alignment.Center)
+            .width(1.5.dp)
+            .height(10.dp)
+            .background(palette.ink.copy(alpha = 0.24f)),
+        )
+        // Read-only position pip
+        Box(
+          modifier = Modifier
+            .offset(x = pipOffsetX)
+            .size(pipSize)
+            .clip(CircleShape)
+            .background(if (isBalanced) palette.inkMuted else palette.accent)
+            .border(1.5.dp, palette.canvas, CircleShape),
+        )
       }
     }
   }

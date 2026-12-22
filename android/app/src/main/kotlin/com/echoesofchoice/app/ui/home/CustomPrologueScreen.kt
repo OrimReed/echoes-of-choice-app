@@ -148,10 +148,11 @@ fun CustomPrologueScreen(
           if (snapshot.run.hook.isNotBlank()) {
             Text(
               text = snapshot.run.hook,
-              fontSize = 13.5.sp,
-              lineHeight = 19.sp,
+              fontSize = 14.sp,
+              lineHeight = 20.sp,
               fontStyle = FontStyle.Italic,
-              color = palette.inkMuted,
+              color = palette.ink.copy(alpha = 0.78f),
+              modifier = Modifier.padding(start = 3.dp, end = 2.dp),
             )
           }
         }
